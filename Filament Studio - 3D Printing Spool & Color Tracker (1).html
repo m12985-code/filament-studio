@@ -1,0 +1,1848 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Filament Studio — 3D Printing Spool & Color Tracker</title>
+
+  <!-- PWA & Mobile Home Screen Metadata -->
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Filament Studio" />
+  <link id="pwaManifestLink" rel="manifest" />
+  <link id="pwaFaviconLink" rel="icon" type="image/png" />
+  <link id="pwaAppleIconLink" rel="apple-touch-icon" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151e2e',
+              925: '#0c121e',
+              950: '#080c14',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      background-color: #080c14;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    input[type="color"] {
+      -webkit-appearance: none;
+      border: none;
+      padding: 0;
+    }
+    input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+    input[type="color"]::-webkit-color-swatch {
+      border: none;
+      border-radius: 0.75rem;
+    }
+    /* Subtle spool finish textures */
+    .finish-silk {
+      background-image: linear-gradient(125deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.02) 45%, rgba(0,0,0,0.18) 100%);
+    }
+    .finish-matte {
+      background-image: radial-gradient(rgba(255,255,255,0.06) 1px, transparent 0);
+      background-size: 6px 6px;
+    }
+    .finish-glossy {
+      background-image: linear-gradient(135deg, rgba(255,255,255,0.38) 0%, rgba(255,255,255,0.04) 38%, transparent 62%);
+    }
+    .finish-sparkle {
+      background-image: radial-gradient(rgba(255,255,255,0.55) 1px, transparent 1px), radial-gradient(rgba(255,255,255,0.35) 1px, transparent 1px);
+      background-size: 14px 14px;
+      background-position: 0 0, 7px 7px;
+    }
+    .finish-cf {
+      background-image: repeating-linear-gradient(45deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 2px, transparent 2px, transparent 5px);
+    }
+    .finish-translucent {
+      opacity: 0.88;
+      background-image: linear-gradient(180deg, rgba(255,255,255,0.24), rgba(255,255,255,0.03));
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center bg-slate-950 text-slate-100 selection:bg-amber-500/30">
+
+  <!-- Main App Container (Mobile-first 520px max-width centered container) -->
+  <div id="app" class="w-full max-w-[520px] min-h-screen flex flex-col bg-slate-925 border-x border-slate-800/70 shadow-2xl relative">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-slate-925/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3.5 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/20">
+          <svg class="w-5 h-5 text-slate-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
+            <path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"></path>
+            <path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"></path>
+            <circle cx="12" cy="5" r="2" fill="currentColor"></circle>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-white leading-tight">Filament Studio</h1>
+          <p id="headerSubtitle" class="text-[11px] text-slate-400 font-medium">21 filaments in rack</p>
+        </div>
+      </div>
+
+      <!-- Header Right Controls -->
+      <div class="flex items-center gap-2">
+        <button id="headerSelectionBadge" onclick="switchTab('studio')" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-semibold active:scale-95 transition">
+          <span id="headerSelectedCount">0/5</span>
+          <span>Studio</span>
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </button>
+
+        <button onclick="openDataModal()" aria-label="Manage Data & Backups" class="p-2.5 rounded-xl bg-slate-850 hover:bg-slate-800 border border-slate-700/70 text-slate-300 active:scale-95 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 1: MY SPOOLS (INVENTORY)                             -->
+    <!-- ========================================================= -->
+    <main id="viewInventory" class="flex-1 pb-28 px-4 pt-3 space-y-3.5">
+
+      <!-- Search & Filter Bar -->
+      <div class="space-y-2.5">
+        <div class="relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/>
+          </svg>
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="Search color, SKU, brand, hex, or notes..."
+            class="w-full bg-slate-850 border border-slate-700/80 rounded-xl pl-10 pr-9 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-amber-500 transition"
+          />
+          <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Horizontal Filter Chips (Material Types) -->
+        <div id="typeFilterBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <!-- Populated dynamically by JS -->
+        </div>
+
+        <!-- Brand Dropdown + Selection Helper Row -->
+        <div class="flex items-center justify-between gap-2">
+          <select id="brandFilterSelect" class="bg-slate-850 border border-slate-700/80 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 focus:outline-none focus:border-amber-500 max-w-[54%]">
+            <option value="ALL">All Brands</option>
+          </select>
+
+          <div class="flex items-center gap-2">
+            <span id="selectionStatusText" class="text-xs font-medium text-slate-400">0/5 selected</span>
+            <button id="clearSelectionTopBtn" onclick="clearSelection()" class="hidden text-xs font-semibold text-rose-400 hover:text-rose-300 px-2 py-1 rounded-lg bg-rose-500/10 border border-rose-500/20">
+              Clear
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Spool List -->
+      <div id="spoolList" class="grid grid-cols-1 gap-2.5">
+        <!-- Spool Cards injected via JS -->
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyInventoryState" class="hidden flex-col items-center justify-center text-center py-14 px-4 bg-slate-850/50 rounded-2xl border border-dashed border-slate-700">
+        <div class="w-12 h-12 rounded-2xl bg-slate-800 flex items-center justify-center text-slate-400 mb-3">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+        </div>
+        <h3 class="text-sm font-semibold text-white">No spools found</h3>
+        <p class="text-xs text-slate-400 mt-1 max-w-xs">Try adjusting your search filters or tap the + button below to log a new filament spool.</p>
+      </div>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 2: COLOR COMPARISON & ARRANGEMENT STUDIO             -->
+    <!-- ========================================================= -->
+    <main id="viewStudio" class="hidden flex-1 pb-28 px-4 pt-3 space-y-4">
+
+      <!-- Studio Top Bar -->
+      <div class="flex items-center justify-between bg-slate-850 border border-slate-800 rounded-2xl p-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-bold text-white">Color Studio</span>
+            <span id="studioCountBadge" class="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">0/5</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-0.5">Compare & sequence up to 5 spools</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="toggleLabelsBtn" onclick="toggleCanvasLabels()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition bg-slate-800 border-slate-700 text-slate-200 active:scale-95">
+            <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+            <span id="toggleLabelsText">Labels: ON</span>
+          </button>
+
+          <button onclick="clearSelection()" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-rose-500/10 text-rose-300 border border-rose-500/25 hover:bg-rose-500/20 active:scale-95 transition">
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <!-- Empty Studio Prompt -->
+      <div id="studioEmptyState" class="flex flex-col items-center justify-center text-center py-14 px-5 bg-slate-850/60 rounded-3xl border border-dashed border-slate-700">
+        <div class="w-14 h-14 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center mb-3">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"/></svg>
+        </div>
+        <h3 class="text-base font-bold text-white">No Filaments Selected</h3>
+        <p class="text-xs text-slate-400 mt-1.5 max-w-xs leading-relaxed">Select up to 5 spools from your rack to preview stripes, horizontal layers, concentric rings, checkerboards, and 3D prints.</p>
+        <button onclick="switchTab('inventory')" class="mt-4 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs shadow-lg shadow-amber-500/20 active:scale-95 transition">
+          Choose Spools from Rack
+        </button>
+      </div>
+
+      <!-- Active Studio Workspace -->
+      <div id="studioActiveContent" class="hidden space-y-4">
+
+        <!-- Arrangement Mode Selector -->
+        <div class="grid grid-cols-5 gap-1.5 bg-slate-850 p-1.5 rounded-2xl border border-slate-800">
+          <button onclick="setArrangement('stripes')" data-arr="stripes" class="arr-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl text-[11px] font-semibold transition">
+            <svg class="w-4 h-4 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4v16M9.3 4v16M14.6 4v16M20 4v16"/></svg>
+            Stripes
+          </button>
+          <button onclick="setArrangement('stack')" data-arr="stack" class="arr-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl text-[11px] font-semibold transition">
+            <svg class="w-4 h-4 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+            Layers
+          </button>
+          <button onclick="setArrangement('rings')" data-arr="rings" class="arr-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl text-[11px] font-semibold transition">
+            <svg class="w-4 h-4 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+            Rings
+          </button>
+          <button onclick="setArrangement('checker')" data-arr="checker" class="arr-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl text-[11px] font-semibold transition">
+            <svg class="w-4 h-4 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/><rect x="13" y="4" width="7" height="7" opacity="0.4"/><rect x="4" y="13" width="7" height="7" opacity="0.4"/></svg>
+            Grid
+          </button>
+          <button onclick="setArrangement('print3d')" data-arr="print3d" class="arr-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl text-[11px] font-semibold transition">
+            <svg class="w-4 h-4 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/></svg>
+            3D Print
+          </button>
+        </div>
+
+        <!-- 3D Print Model Sub-Selector (Only shown in 3D Print mode) -->
+        <div id="printModelSelector" class="hidden items-center justify-between bg-slate-850/90 border border-slate-800 rounded-xl px-3 py-2">
+          <span class="text-xs font-medium text-slate-400">Preview Model:</span>
+          <div class="flex gap-1.5">
+            <button onclick="setPrintModel('benchy')" data-model="benchy" class="model-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">Tugboat</button>
+            <button onclick="setPrintModel('vase')" data-model="vase" class="model-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">Vase</button>
+            <button onclick="setPrintModel('cube')" data-model="cube" class="model-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">XYZ Cube</button>
+          </div>
+        </div>
+
+        <!-- Main Visual Arrangement Canvas -->
+        <div id="arrangementCanvas" class="w-full min-h-[340px] sm:min-h-[370px] rounded-3xl overflow-hidden border border-slate-700/80 shadow-2xl bg-slate-900 relative flex flex-col">
+          <!-- Rendered dynamically by JS -->
+        </div>
+
+        <!-- Active Selection Tray & Reorder Controls -->
+        <div class="bg-slate-850 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Selected Sequence & Layer Order</h3>
+            <button onclick="reverseSelectionOrder()" class="text-xs font-semibold text-amber-400 hover:text-amber-300 flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+              Reverse
+            </button>
+          </div>
+
+          <div id="sequenceList" class="space-y-2">
+            <!-- Sequence items injected via JS -->
+          </div>
+
+          <!-- Quick-Add Strip from Rack (when fewer than 5 selected) -->
+          <div id="quickAddStripContainer" class="pt-2 border-t border-slate-800/90 space-y-2">
+            <p class="text-[11px] font-semibold text-slate-400">Quick-Add from Your Rack:</p>
+            <div id="quickAddStrip" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+              <!-- Unselected swatch pills injected via JS -->
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- FLOATING ACTION BAR (When spools selected in Inventory)   -->
+    <!-- ========================================================= -->
+    <div id="floatingCompareBar" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-[488px]">
+      <div class="bg-slate-900/95 backdrop-blur-md border border-amber-500/40 rounded-2xl p-2.5 shadow-2xl shadow-black/70 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 pl-1 overflow-hidden">
+          <div id="floatingSwatches" class="flex -space-x-2 shrink-0">
+            <!-- Mini color circles -->
+          </div>
+          <span id="floatingCountLabel" class="text-xs font-semibold text-white truncate">4/5 Selected</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="clearSelection()" class="px-2.5 py-2 rounded-xl text-xs font-medium text-slate-300 hover:text-white bg-slate-800">
+            Clear
+          </button>
+          <button onclick="switchTab('studio')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-md shadow-amber-500/25 active:scale-95 transition flex items-center gap-1">
+            <span>Compare</span>
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- BOTTOM TAB NAVIGATION BAR + CENTER ADD (+) BUTTON         -->
+    <!-- ========================================================= -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 z-40 w-full max-w-[520px] bg-slate-925/95 backdrop-blur-lg border-t border-slate-800 px-6 py-2 flex items-center justify-around">
+      <!-- Tab 1: My Spools -->
+      <button id="navInventoryBtn" onclick="switchTab('inventory')" class="flex flex-col items-center justify-center py-1 px-4 rounded-xl text-amber-400 transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+        </svg>
+        <span class="text-[11px] font-semibold">My Spools</span>
+      </button>
+
+      <!-- Floating Center '+' Button -->
+      <button onclick="openSpoolModal()" aria-label="Add Filament Spool" class="-mt-7 w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 shadow-xl shadow-amber-500/30 flex items-center justify-center border-4 border-slate-925 active:scale-90 transition">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+        </svg>
+      </button>
+
+      <!-- Tab 2: Color Studio -->
+      <button id="navStudioBtn" onclick="switchTab('studio')" class="relative flex flex-col items-center justify-center py-1 px-4 rounded-xl text-slate-400 hover:text-slate-200 transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/>
+        </svg>
+        <span class="text-[11px] font-semibold">Color Studio</span>
+        <span id="navStudioDot" class="hidden absolute top-1 right-3 w-2 h-2 rounded-full bg-amber-400"></span>
+      </button>
+    </nav>
+
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1: ADD / EDIT FILAMENT SPOOL                        -->
+  <!-- ========================================================= -->
+  <div id="spoolModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-[520px] bg-slate-900 border-t sm:border border-slate-700/80 rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h2 id="spoolModalTitle" class="text-lg font-bold text-white">Add Filament Spool</h2>
+        <button onclick="closeSpoolModal()" class="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="spoolForm" onsubmit="saveSpool(event)" class="space-y-4">
+        <input type="hidden" id="editSpoolId" />
+
+        <!-- Color Picker + Hex Code Input -->
+        <div class="bg-slate-850 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400">Filament Color & Hex Code</label>
+          <div class="flex items-center gap-3">
+            <input
+              id="colorPickerInput"
+              type="color"
+              value="#F99963"
+              class="w-16 h-14 rounded-xl cursor-pointer bg-transparent shrink-0 border border-slate-600"
+            />
+            <div class="flex-1 space-y-1">
+              <div class="relative">
+                <input
+                  id="hexTextInput"
+                  type="text"
+                  maxlength="7"
+                  placeholder="#F99963"
+                  value="#F99963"
+                  required
+                  class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 font-mono text-base font-semibold uppercase text-white focus:outline-none focus:border-amber-500"
+                />
+              </div>
+              <p id="hexErrorMsg" class="hidden text-xs text-rose-400">Enter a valid 3 or 6-digit hex code (e.g. #F99963).</p>
+              <p class="text-[11px] text-slate-400">Tap swatch to pick visually or paste hex code.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Color Name & SKU -->
+        <div>
+          <label for="colorNameInput" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Color Name & SKU</label>
+          <input
+            id="colorNameInput"
+            type="text"
+            required
+            placeholder="e.g., Mandarin Orange (11300)"
+            class="w-full bg-slate-850 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+          />
+        </div>
+
+        <!-- Brand + Quick Chips -->
+        <div>
+          <label for="brandInput" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Brand / Manufacturer</label>
+          <input
+            id="brandInput"
+            type="text"
+            required
+            placeholder="e.g., Bambu Lab, Polymaker..."
+            class="w-full bg-slate-850 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+          />
+          <div id="brandQuickChips" class="flex flex-wrap gap-1.5 mt-2">
+            <!-- Brand chips injected by JS -->
+          </div>
+        </div>
+
+        <!-- Material Type Pills -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Material Type</label>
+          <div id="materialPills" class="grid grid-cols-5 gap-1.5">
+            <!-- Material radio buttons injected by JS -->
+          </div>
+        </div>
+
+        <!-- Surface Finish Tag -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Surface Finish</label>
+          <div id="finishPills" class="flex flex-wrap gap-1.5">
+            <!-- Finish tags injected by JS -->
+          </div>
+        </div>
+
+        <!-- Spool Quantity & Notes -->
+        <div>
+          <label for="qtyNoteInput" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Spool Quantity & Notes (Optional)</label>
+          <input
+            id="qtyNoteInput"
+            type="text"
+            placeholder="e.g., 2 spools (1 With Spool + 1 Refill)"
+            class="w-full bg-slate-850 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+          />
+        </div>
+
+        <!-- Form Actions -->
+        <div class="pt-2 flex items-center gap-2.5">
+          <button type="button" onclick="closeSpoolModal()" class="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-750 text-slate-300 font-semibold text-sm transition">
+            Cancel
+          </button>
+          <button type="submit" class="flex-2 w-2/3 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/20 active:scale-95 transition">
+            Save Spool
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2: DATA MANAGEMENT & JSON BACKUP                    -->
+  <!-- ========================================================= -->
+  <div id="dataModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-[520px] bg-slate-900 border-t sm:border border-slate-700/80 rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-white">Rack Data & Backups</h2>
+        <button onclick="closeDataModal()" class="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-400 leading-relaxed">
+        Your spool inventory is stored locally on this device. Export a JSON backup anytime or restore your Bambu Lab order list.
+      </p>
+
+      <!-- PWA Install & Offline Status Card -->
+      <div class="bg-slate-850 border border-slate-700/80 rounded-2xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span id="offlineStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+            <span class="text-xs font-bold text-white">App & Offline Mode</span>
+          </div>
+          <span id="offlineStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+            Checking...
+          </span>
+        </div>
+        <p id="offlineStatusDesc" class="text-[11px] text-slate-400 leading-relaxed">
+          Host on GitHub Pages (HTTPS) to install as a standalone Android app with full offline caching.
+        </p>
+        <button id="pwaInstallBtn" onclick="triggerPwaInstall()" class="hidden w-full py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-lg shadow-amber-500/20 active:scale-95 transition flex items-center justify-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          <span>Install Filament Studio to Home Screen</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 gap-2.5">
+        <button onclick="exportInventoryJSON()" class="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-slate-850 hover:bg-slate-800 border border-slate-700 text-sm font-semibold text-white transition">
+          <span>Export Inventory Backup (JSON)</span>
+          <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        </button>
+
+        <label class="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-slate-850 hover:bg-slate-800 border border-slate-700 text-sm font-semibold text-white cursor-pointer transition">
+          <span>Import JSON Backup</span>
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          <input type="file" accept=".json" onchange="importInventoryJSON(event)" class="hidden" />
+        </label>
+
+        <button onclick="restoreBambuOrders()" class="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-sm font-semibold text-amber-300 transition">
+          <span>Restore Bambu Lab Orders (21 Filaments)</span>
+          <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        </button>
+
+        <button onclick="clearAllSpools()" class="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-sm font-semibold text-rose-300 transition">
+          <span>Clear All Spools (Empty Rack)</span>
+          <svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- CUSTOM CONFIRMATION & TOAST NOTIFICATION                  -->
+  <!-- ========================================================= -->
+  <div id="confirmDialog" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-5 space-y-4 shadow-2xl">
+      <h3 id="confirmTitle" class="text-base font-bold text-white">Confirm Action</h3>
+      <p id="confirmMessage" class="text-xs text-slate-300 leading-relaxed"></p>
+      <div class="flex gap-2.5 pt-1">
+        <button id="confirmCancelBtn" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">Cancel</button>
+        <button id="confirmOkBtn" class="flex-1 py-2.5 rounded-xl bg-rose-500 text-white text-xs font-bold">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-all duration-200 translate-y-2">
+    <div id="toastInner" class="px-4 py-2.5 rounded-full bg-slate-800 border border-slate-600 text-xs font-semibold text-white shadow-xl flex items-center gap-2">
+      <span id="toastText">Saved</span>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONSTANTS & BAMBU LAB ORDER INVENTORY (21 UNIQUE FILAMENTS)
+    // =========================================================================
+    const STORAGE_KEY = 'filament_studio_bambu_spools_v2';
+    const SELECTION_KEY = 'filament_studio_bambu_selected_v2';
+
+    const MATERIAL_TYPES = ['PLA', 'PLA+', 'PETG', 'ABS', 'ASA', 'PC', 'TPU', 'Nylon', 'Support', 'Other'];
+    const POPULAR_BRANDS = ['Bambu Lab', 'Polymaker', 'eSUN', 'Prusament', 'Sunlu', 'Overture'];
+    const FINISH_TAGS = ['Glossy', 'Matte', 'Silk', 'Translucent', 'Sparkle', 'Carbon Fiber'];
+
+    const BAMBU_ORDER_SPOOLS = [
+      { id: 'bambu_11300', name: 'Mandarin Orange (11300)', type: 'PLA', brand: 'Bambu Lab', hex: '#F99963', finish: 'Matte', qtyNote: '1 spool (1kg, With Spool)' },
+      { id: 'bambu_11100', name: 'Ivory White (11100)', type: 'PLA', brand: 'Bambu Lab', hex: '#FFFFFF', finish: 'Matte', qtyNote: '1 spool (1kg, With Spool)' },
+      { id: 'bambu_11401', name: 'Desert Tan (11401)', type: 'PLA', brand: 'Bambu Lab', hex: '#E8DBB7', finish: 'Matte', qtyNote: '1 spool (1kg, Refill)' },
+      { id: 'bambu_11601', name: 'Ice Blue (11601)', type: 'PLA', brand: 'Bambu Lab', hex: '#A3D8E1', finish: 'Matte', qtyNote: '1 spool (1kg, Refill)' },
+      { id: 'bambu_11600', name: 'Marine Blue (11600)', type: 'PLA', brand: 'Bambu Lab', hex: '#0078BF', finish: 'Matte', qtyNote: '2 spools (1 With Spool + 1 Refill)' },
+      { id: 'bambu_10204', name: 'Hot Pink (10204)', type: 'PLA', brand: 'Bambu Lab', hex: '#F5547C', finish: 'Glossy', qtyNote: '1 spool (PLA Basic, 1kg, Refill)' },
+      { id: 'bambu_30105', name: 'Black (30105)', type: 'PETG', brand: 'Bambu Lab', hex: '#000000', finish: 'Glossy', qtyNote: '3 spools (PETG Basic: 1 With Spool + 2 Refills)' },
+      { id: 'bambu_30106', name: 'White (30106)', type: 'PETG', brand: 'Bambu Lab', hex: '#FFFFFF', finish: 'Glossy', qtyNote: '3 spools (PETG Basic, 1kg, Refill)' },
+      { id: 'bambu_30107', name: 'Gray (30107)', type: 'PETG', brand: 'Bambu Lab', hex: '#7F7E83', finish: 'Glossy', qtyNote: '4 spools (PETG Basic: 1 With Spool + 3 Refills)' },
+      { id: 'bambu_30603', name: 'Reflex Blue (30603)', type: 'PETG', brand: 'Bambu Lab', hex: '#001489', finish: 'Glossy', qtyNote: '2 spools (PETG Basic: 1 With Spool + 1 Refill)' },
+      { id: 'bambu_30604', name: 'Navy Blue (30604)', type: 'PETG', brand: 'Bambu Lab', hex: '#0086D6', finish: 'Glossy', qtyNote: '1 spool (PETG Basic, 1kg, With Spool)' },
+      { id: 'bambu_30108', name: 'Misty Blue (30108)', type: 'PETG', brand: 'Bambu Lab', hex: '#688197', finish: 'Glossy', qtyNote: '1 spool (PETG Basic, 1kg, With Spool)' },
+      { id: 'bambu_30502', name: 'Green (30502)', type: 'PETG', brand: 'Bambu Lab', hex: '#009639', finish: 'Glossy', qtyNote: '1 spool (PETG Basic, 1kg, With Spool)' },
+      { id: 'bambu_30301', name: 'Orange (30301)', type: 'PETG', brand: 'Bambu Lab', hex: '#FF671F', finish: 'Glossy', qtyNote: '1 spool (PETG Basic, 1kg, Refill)' },
+      { id: 'bambu_35101', name: 'Black Matte (35101)', type: 'PETG', brand: 'Bambu Lab', hex: '#000000', finish: 'Matte', qtyNote: '1 spool (PETG Matte, 1kg, Refill)' },
+      { id: 'bambu_35100', name: 'White Matte (35100)', type: 'PETG', brand: 'Bambu Lab', hex: '#FFFFFF', finish: 'Matte', qtyNote: '1 spool (PETG Matte, 1kg, Refill)' },
+      { id: 'bambu_40101', name: 'Black (40101)', type: 'ABS', brand: 'Bambu Lab', hex: '#000000', finish: 'Glossy', qtyNote: '1 spool (1kg, With Spool)' },
+      { id: 'bambu_40100', name: 'White (40100)', type: 'ABS', brand: 'Bambu Lab', hex: '#FFFFFF', finish: 'Glossy', qtyNote: '1 spool (1kg, With Spool)' },
+      { id: 'bambu_45102', name: 'Gray (45102)', type: 'ASA', brand: 'Bambu Lab', hex: '#8A949E', finish: 'Matte', qtyNote: '1 spool (1kg, With Spool)' },
+      { id: 'bambu_60101', name: 'Black (60101)', type: 'PC', brand: 'Bambu Lab', hex: '#000000', finish: 'Glossy', qtyNote: '1 spool (1kg, With Spool)' },
+      { id: 'bambu_65102', name: 'Support Nature (65102)', type: 'Support', brand: 'Bambu Lab', hex: '#FBF5E4', finish: 'Translucent', qtyNote: '1 spool (Support for PLA/PETG, 0.5kg)' }
+    ];
+
+    const DEFAULT_SELECTED_IDS = ['bambu_11300', 'bambu_11600', 'bambu_11601', 'bambu_11100'];
+
+    // =========================================================================
+    // APPLICATION STATE
+    // =========================================================================
+    let state = {
+      spools: [],
+      selectedIds: [], // Ordered array of up to 5 spool IDs
+      activeTab: 'inventory', // 'inventory' | 'studio'
+      searchQuery: '',
+      filterType: 'ALL',
+      filterBrand: 'ALL',
+      arrangement: 'stripes', // 'stripes' | 'stack' | 'rings' | 'checker' | 'print3d'
+      printModel: 'benchy', // 'benchy' | 'vase' | 'cube'
+      showLabels: true,
+      selectedFormMaterial: 'PLA',
+      selectedFormFinish: 'Matte',
+    };
+
+    // =========================================================================
+    // INITIALIZATION
+    // =========================================================================
+    let deferredInstallPrompt = null;
+
+    function initApp() {
+      initPWA();
+      loadFromStorage();
+      setupFormControls();
+      setupSearchAndFilterListeners();
+      renderAll();
+    }
+
+    // =========================================================================
+    // PWA ICON GENERATOR, INLINE MANIFEST & SERVICE WORKER
+    // =========================================================================
+    function generateSpoolAppIconDataURL(size) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      // Deep slate background with rounded corners for maskable/standard Android icon
+      const radius = size * 0.22;
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(0, 0, size, size, radius);
+      ctx.fill();
+
+      // Subtle radial glow behind spool
+      const cx = size * 0.5;
+      const cy = size * 0.5;
+      const glow = ctx.createRadialGradient(cx, cy, size * 0.08, cx, cy, size * 0.44);
+      glow.addColorStop(0, 'rgba(249, 153, 99, 0.28)');
+      glow.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, size, size);
+
+      // Multi-color filament winding rings (Mandarin Orange, Marine Blue, Bambu Green)
+      const strandColors = ['#F99963', '#0078BF', '#009639', '#A3D8E1'];
+      const outerR = size * 0.34;
+      const innerR = size * 0.14;
+      const ringStep = (outerR - innerR) / strandColors.length;
+
+      strandColors.forEach((color, i) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, outerR - i * ringStep, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+      });
+
+      // Outer spool flange rim
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR + size * 0.025, 0, Math.PI * 2);
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = size * 0.022;
+      ctx.stroke();
+
+      // Center spool hub hole
+      ctx.beginPath();
+      ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+      ctx.fillStyle = '#0f172a';
+      ctx.fill();
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = size * 0.018;
+      ctx.stroke();
+
+      // Filament strand tail leading out to bottom-right
+      ctx.beginPath();
+      ctx.moveTo(cx + outerR * 0.72, cy + outerR * 0.65);
+      ctx.quadraticCurveTo(size * 0.85, size * 0.76, size * 0.86, size * 0.86);
+      ctx.strokeStyle = '#F99963';
+      ctx.lineWidth = size * 0.032;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      return canvas.toDataURL('image/png');
+    }
+
+    function initPWA() {
+      try {
+        const icon192 = generateSpoolAppIconDataURL(192);
+        const icon512 = generateSpoolAppIconDataURL(512);
+
+        const faviconLink = document.getElementById('pwaFaviconLink');
+        const appleIconLink = document.getElementById('pwaAppleIconLink');
+        if (faviconLink) faviconLink.href = icon192;
+        if (appleIconLink) appleIconLink.href = icon512;
+
+        // Resolve start_url and scope cleanly for both root and GitHub Pages subpaths
+        const resolvedUrl = new URL('./', window.location.href).href;
+
+        const manifestObj = {
+          name: 'Filament Studio — 3D Spool Tracker',
+          short_name: 'Filament Studio',
+          description: 'Track 3D printing filament spools, hex codes, and multi-color print arrangements.',
+          start_url: window.location.href.split('#')[0],
+          scope: resolvedUrl,
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#0f172a',
+          theme_color: '#0f172a',
+          icons: [
+            {
+              src: icon192,
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any maskable'
+            },
+            {
+              src: icon512,
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any maskable'
+            }
+          ]
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const manifestUrl = URL.createObjectURL(manifestBlob);
+        const manifestLink = document.getElementById('pwaManifestLink');
+        if (manifestLink) manifestLink.href = manifestUrl;
+      } catch (err) {
+        console.warn('PWA manifest setup skipped:', err);
+      }
+
+      // Listen for Chrome's native install prompt
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const installBtn = document.getElementById('pwaInstallBtn');
+        if (installBtn) installBtn.classList.remove('hidden');
+        updateOfflineStatusUI();
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        const installBtn = document.getElementById('pwaInstallBtn');
+        if (installBtn) installBtn.classList.add('hidden');
+        showToast('Filament Studio installed!');
+        updateOfflineStatusUI();
+      });
+
+      // Register companion sw.js when served over HTTPS or localhost
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        navigator.serviceWorker.register('./sw.js')
+          .then(() => updateOfflineStatusUI(true))
+          .catch(() => updateOfflineStatusUI(false));
+      } else {
+        updateOfflineStatusUI(false);
+      }
+    }
+
+    function updateOfflineStatusUI(swRegistered = null) {
+      const dot = document.getElementById('offlineStatusDot');
+      const badge = document.getElementById('offlineStatusBadge');
+      const desc = document.getElementById('offlineStatusDesc');
+      if (!dot || !badge || !desc) return;
+
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      const isSecure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+
+      if (isStandalone) {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50';
+        badge.textContent = 'Installed App';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        desc.textContent = 'Running in standalone app mode with offline cache enabled.';
+      } else if (isSecure && (swRegistered || (navigator.serviceWorker && navigator.serviceWorker.controller))) {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50';
+        badge.textContent = 'Offline Ready';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        desc.textContent = 'Offline cache active. Tap "Install" below or use Chrome Menu (⋮) → Add to Home screen.';
+      } else {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+        badge.textContent = 'Browser Mode';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        desc.textContent = 'Host index.html + sw.js on GitHub Pages (HTTPS) to enable standalone home screen install & offline mode.';
+      }
+    }
+
+    async function triggerPwaInstall() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === 'accepted') {
+        deferredInstallPrompt = null;
+        document.getElementById('pwaInstallBtn').classList.add('hidden');
+      }
+    }
+
+    function saveSpoolsToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.spools));
+      } catch (err) {
+        showToast('Unable to save to local storage');
+      }
+    }
+
+    function saveSelectionToStorage() {
+      try {
+        localStorage.setItem(SELECTION_KEY, JSON.stringify(state.selectedIds));
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // =========================================================================
+    // UTILITY FUNCTIONS (HEX VALIDATION & CONTRAST)
+    // =========================================================================
+    function normalizeHex(input) {
+      if (!input) return null;
+      let clean = input.trim().toUpperCase();
+      if (!clean.startsWith('#')) {
+        clean = '#' + clean;
+      }
+      if (/^#[0-9A-F]{3}$/.test(clean)) {
+        clean = '#' + clean[1] + clean[1] + clean[2] + clean[2] + clean[3] + clean[3];
+      }
+      if (/^#[0-9A-F]{6}$/.test(clean)) {
+        return clean;
+      }
+      return null;
+    }
+
+    function getContrastTextColor(hex) {
+      const clean = normalizeHex(hex) || '#000000';
+      const r = parseInt(clean.slice(1, 3), 16);
+      const g = parseInt(clean.slice(3, 5), 16);
+      const b = parseInt(clean.slice(5, 7), 16);
+      const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+      return yiq >= 145 ? '#0F172A' : '#FFFFFF';
+    }
+
+    function getSwatchBorderStyle(hex) {
+      const clean = normalizeHex(hex) || '#000000';
+      if (clean === '#FFFFFF' || clean === '#FBF5E4') {
+        return 'border: 1.5px solid rgba(148, 163, 184, 0.55);';
+      }
+      if (clean === '#000000') {
+        return 'border: 1.5px solid rgba(148, 163, 184, 0.35);';
+      }
+      return 'border: 1px solid rgba(255, 255, 255, 0.16);';
+    }
+
+    function getFinishClass(finish) {
+      switch ((finish || '').toLowerCase()) {
+        case 'silk': return 'finish-silk';
+        case 'matte': return 'finish-matte';
+        case 'glossy': return 'finish-glossy';
+        case 'sparkle': return 'finish-sparkle';
+        case 'carbon fiber': return 'finish-cf';
+        case 'translucent': return 'finish-translucent';
+        default: return '';
+      }
+    }
+
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // NAVIGATION & TABS
+    // =========================================================================
+    function switchTab(tab) {
+      state.activeTab = tab;
+      const invView = document.getElementById('viewInventory');
+      const studioView = document.getElementById('viewStudio');
+      const navInv = document.getElementById('navInventoryBtn');
+      const navStudio = document.getElementById('navStudioBtn');
+
+      if (tab === 'inventory') {
+        invView.classList.remove('hidden');
+        studioView.classList.add('hidden');
+        navInv.classList.add('text-amber-400');
+        navInv.classList.remove('text-slate-400');
+        navStudio.classList.remove('text-amber-400');
+        navStudio.classList.add('text-slate-400');
+      } else {
+        invView.classList.add('hidden');
+        studioView.classList.remove('hidden');
+        navStudio.classList.add('text-amber-400');
+        navStudio.classList.remove('text-slate-400');
+        navInv.classList.remove('text-amber-400');
+        navInv.classList.add('text-slate-400');
+        renderStudio();
+      }
+      updateFloatingBar();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // SELECTION LOGIC (UP TO 5 SPOOLS)
+    // =========================================================================
+    function toggleSelectSpool(id) {
+      const idx = state.selectedIds.indexOf(id);
+      if (idx > -1) {
+        state.selectedIds.splice(idx, 1);
+      } else {
+        if (state.selectedIds.length >= 5) {
+          showToast('Maximum 5 spools can be compared at once');
+          return;
+        }
+        state.selectedIds.push(id);
+      }
+      saveSelectionToStorage();
+      renderAll();
+    }
+
+    function clearSelection() {
+      state.selectedIds = [];
+      saveSelectionToStorage();
+      renderAll();
+    }
+
+    function moveSelectedSpool(index, direction) {
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= state.selectedIds.length) return;
+      const temp = state.selectedIds[index];
+      state.selectedIds[index] = state.selectedIds[targetIndex];
+      state.selectedIds[targetIndex] = temp;
+      saveSelectionToStorage();
+      renderStudio();
+    }
+
+    function reverseSelectionOrder() {
+      state.selectedIds.reverse();
+      saveSelectionToStorage();
+      renderStudio();
+    }
+
+    // =========================================================================
+    // RENDERING: INVENTORY & FILTERS
+    // =========================================================================
+    function setupSearchAndFilterListeners() {
+      const searchInput = document.getElementById('searchInput');
+      searchInput.addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        document.getElementById('clearSearchBtn').classList.toggle('hidden', !state.searchQuery);
+        renderSpoolList();
+      });
+
+      const brandSelect = document.getElementById('brandFilterSelect');
+      brandSelect.addEventListener('change', (e) => {
+        state.filterBrand = e.target.value;
+        renderSpoolList();
+      });
+    }
+
+    function clearSearch() {
+      state.searchQuery = '';
+      const searchInput = document.getElementById('searchInput');
+      searchInput.value = '';
+      document.getElementById('clearSearchBtn').classList.add('hidden');
+      renderSpoolList();
+    }
+
+    function setFilterType(type) {
+      state.filterType = type;
+      renderFilterBars();
+      renderSpoolList();
+    }
+
+    function renderFilterBars() {
+      const bar = document.getElementById('typeFilterBar');
+      const types = ['ALL', ...MATERIAL_TYPES];
+      bar.innerHTML = types.map(type => {
+        const active = state.filterType === type;
+        return `
+          <button
+            onclick="setFilterType('${type}')"
+            class="px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition border ${
+              active
+                ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-sm'
+                : 'bg-slate-850 text-slate-300 border-slate-700/80 hover:border-slate-600'
+            }"
+          >
+            ${type === 'ALL' ? 'All Types' : type}
+          </button>
+        `;
+      }).join('');
+
+      const brandSelect = document.getElementById('brandFilterSelect');
+      const brands = Array.from(new Set(state.spools.map(s => s.brand.trim()).filter(Boolean))).sort();
+      const currentVal = state.filterBrand;
+      brandSelect.innerHTML = `<option value="ALL">All Brands (${brands.length})</option>` +
+        brands.map(b => `<option value="${escapeHTML(b)}" ${currentVal === b ? 'selected' : ''}>${escapeHTML(b)}</option>`).join('');
+    }
+
+    function renderSpoolList() {
+      const container = document.getElementById('spoolList');
+      const emptyState = document.getElementById('emptyInventoryState');
+      const q = state.searchQuery.trim().toLowerCase();
+
+      const filtered = state.spools.filter(spool => {
+        const matchesType = state.filterType === 'ALL' || spool.type === state.filterType;
+        const matchesBrand = state.filterBrand === 'ALL' || spool.brand.toLowerCase() === state.filterBrand.toLowerCase();
+        const matchesQuery = !q ||
+          spool.name.toLowerCase().includes(q) ||
+          spool.brand.toLowerCase().includes(q) ||
+          spool.type.toLowerCase().includes(q) ||
+          spool.hex.toLowerCase().includes(q) ||
+          (spool.finish && spool.finish.toLowerCase().includes(q)) ||
+          (spool.qtyNote && spool.qtyNote.toLowerCase().includes(q));
+        return matchesType && matchesBrand && matchesQuery;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        emptyState.classList.add('flex');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      emptyState.classList.remove('flex');
+
+      container.innerHTML = filtered.map(spool => {
+        const selIdx = state.selectedIds.indexOf(spool.id);
+        const isSelected = selIdx > -1;
+        const finishClass = getFinishClass(spool.finish);
+        const textColor = getContrastTextColor(spool.hex);
+        const borderStyle = getSwatchBorderStyle(spool.hex);
+
+        return `
+          <div
+            onclick="toggleSelectSpool('${spool.id}')"
+            class="group relative rounded-2xl p-3 border transition cursor-pointer select-none active:scale-[0.99] ${
+              isSelected
+                ? 'bg-slate-850 border-amber-500 ring-1 ring-amber-500/40 shadow-lg shadow-amber-500/10'
+                : 'bg-slate-850/90 border-slate-800 hover:border-slate-700'
+            }"
+          >
+            <div class="flex items-center gap-3">
+              <!-- Realistic Spool Swatch Disc -->
+              <div
+                class="w-14 h-14 rounded-2xl shrink-0 flex items-center justify-center shadow-inner relative overflow-hidden ${finishClass}"
+                style="background-color: ${spool.hex}; ${borderStyle}"
+              >
+                <!-- Outer Filament Winding Ring -->
+                <div class="w-10 h-10 rounded-full border border-dashed flex items-center justify-center" style="border-color: ${textColor}33;">
+                  <!-- Spool Center Hub -->
+                  <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center" style="border-color: ${textColor}66; background-color: rgba(8,12,20,0.32);">
+                    <div class="w-1.5 h-1.5 rounded-full" style="background-color: ${textColor};"></div>
+                  </div>
+                </div>
+
+                <!-- Selection Order Badge -->
+                ${isSelected ? `
+                  <div class="absolute top-1 left-1 w-5 h-5 rounded-full bg-amber-400 text-slate-950 font-mono text-[11px] font-bold flex items-center justify-center shadow">
+                    ${selIdx + 1}
+                  </div>
+                ` : ''}
+              </div>
+
+              <!-- Spool Metadata -->
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-1.5">
+                  <h3 class="text-sm font-bold text-white truncate">${escapeHTML(spool.name)}</h3>
+                </div>
+                <p class="text-xs text-slate-300 font-medium truncate mt-0.5">${escapeHTML(spool.brand)}</p>
+
+                <div class="flex items-center flex-wrap gap-1.5 mt-1.5">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-amber-300 border border-slate-700">
+                    ${escapeHTML(spool.type)}
+                  </span>
+                  ${spool.finish ? `
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700/70">
+                      ${escapeHTML(spool.finish)}
+                    </span>
+                  ` : ''}
+                  <button
+                    type="button"
+                    onclick="event.stopPropagation(); copyHex('${spool.hex}')"
+                    title="Copy Hex Code"
+                    class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-200 hover:text-amber-300 border border-slate-700/80 active:scale-95 transition"
+                  >
+                    ${spool.hex}
+                  </button>
+                </div>
+
+                ${spool.qtyNote ? `
+                  <p class="text-[11px] text-slate-400 truncate mt-1.5">${escapeHTML(spool.qtyNote)}</p>
+                ` : ''}
+              </div>
+
+              <!-- Compare Toggle + Edit / Delete Actions -->
+              <div class="flex flex-col items-end gap-1.5 shrink-0" onclick="event.stopPropagation()">
+                <button
+                  onclick="toggleSelectSpool('${spool.id}')"
+                  class="px-2.5 py-1 rounded-lg text-[10px] font-bold border transition ${
+                    isSelected
+                      ? 'bg-amber-500 text-slate-950 border-amber-400'
+                      : 'bg-slate-800 text-slate-300 border-slate-700 hover:border-amber-500/50'
+                  }"
+                >
+                  ${isSelected ? 'Selected' : 'Compare'}
+                </button>
+                <div class="flex items-center gap-1">
+                  <button
+                    onclick="openSpoolModal('${spool.id}')"
+                    aria-label="Edit spool"
+                    class="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition"
+                  >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                  </button>
+                  <button
+                    onclick="promptDeleteSpool('${spool.id}')"
+                    aria-label="Delete spool"
+                    class="p-1.5 rounded-lg bg-slate-800/80 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition"
+                  >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateHeaderAndBadges() {
+      const count = state.spools.length;
+      document.getElementById('headerSubtitle').textContent = `${count} ${count === 1 ? 'filament' : 'filaments'} in rack`;
+
+      const selCount = state.selectedIds.length;
+      document.getElementById('selectionStatusText').textContent = `${selCount}/5 selected`;
+      document.getElementById('clearSelectionTopBtn').classList.toggle('hidden', selCount === 0);
+
+      const headerBadge = document.getElementById('headerSelectionBadge');
+      if (selCount > 0) {
+        headerBadge.classList.remove('hidden');
+        headerBadge.classList.add('flex');
+        document.getElementById('headerSelectedCount').textContent = `${selCount}/5`;
+        document.getElementById('navStudioDot').classList.remove('hidden');
+      } else {
+        headerBadge.classList.add('hidden');
+        headerBadge.classList.remove('flex');
+        document.getElementById('navStudioDot').classList.add('hidden');
+      }
+
+      updateFloatingBar();
+    }
+
+    function updateFloatingBar() {
+      const bar = document.getElementById('floatingCompareBar');
+      const selSpools = getSelectedSpools();
+
+      if (state.activeTab === 'inventory' && selSpools.length > 0) {
+        bar.classList.remove('hidden');
+        document.getElementById('floatingCountLabel').textContent = `${selSpools.length}/5 Selected`;
+        document.getElementById('floatingSwatches').innerHTML = selSpools.map(s => `
+          <span class="w-6 h-6 rounded-full border-2 border-slate-900 shadow" style="background-color: ${s.hex};"></span>
+        `).join('');
+      } else {
+        bar.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // RENDERING: COLOR COMPARISON & ARRANGEMENT STUDIO
+    // =========================================================================
+    function getSelectedSpools() {
+      return state.selectedIds
+        .map(id => state.spools.find(s => s.id === id))
+        .filter(Boolean);
+    }
+
+    function setArrangement(mode) {
+      state.arrangement = mode;
+      renderStudio();
+    }
+
+    function setPrintModel(model) {
+      state.printModel = model;
+      renderStudio();
+    }
+
+    function toggleCanvasLabels() {
+      state.showLabels = !state.showLabels;
+      const btnText = document.getElementById('toggleLabelsText');
+      btnText.textContent = `Labels: ${state.showLabels ? 'ON' : 'OFF'}`;
+      renderStudioCanvas();
+    }
+
+    function renderStudio() {
+      const selected = getSelectedSpools();
+      document.getElementById('studioCountBadge').textContent = `${selected.length}/5`;
+
+      const emptyState = document.getElementById('studioEmptyState');
+      const activeContent = document.getElementById('studioActiveContent');
+
+      if (selected.length === 0) {
+        emptyState.classList.remove('hidden');
+        activeContent.classList.add('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      activeContent.classList.remove('hidden');
+
+      document.querySelectorAll('.arr-btn').forEach(btn => {
+        const isCurrent = btn.dataset.arr === state.arrangement;
+        btn.className = `arr-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl text-[11px] font-semibold transition ${
+          isCurrent
+            ? 'bg-amber-500 text-slate-950 shadow'
+            : 'text-slate-400 hover:text-slate-200'
+        }`;
+      });
+
+      const modelBar = document.getElementById('printModelSelector');
+      if (state.arrangement === 'print3d') {
+        modelBar.classList.remove('hidden');
+        modelBar.classList.add('flex');
+        document.querySelectorAll('.model-btn').forEach(btn => {
+          const isCurrent = btn.dataset.model === state.printModel;
+          btn.className = `model-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+            isCurrent
+              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+              : 'bg-slate-800 text-slate-400 hover:text-white'
+          }`;
+        });
+      } else {
+        modelBar.classList.add('hidden');
+        modelBar.classList.remove('flex');
+      }
+
+      renderStudioCanvas();
+      renderSequenceList();
+      renderQuickAddStrip();
+    }
+
+    function renderStudioCanvas() {
+      const canvas = document.getElementById('arrangementCanvas');
+      const spools = getSelectedSpools();
+      if (!spools.length) return;
+
+      const showLabels = state.showLabels;
+
+      // 1. VERTICAL STRIPES
+      if (state.arrangement === 'stripes') {
+        canvas.innerHTML = `
+          <div class="flex-1 flex w-full min-h-[350px]">
+            ${spools.map((s, idx) => {
+              const txt = getContrastTextColor(s.hex);
+              const finishCls = getFinishClass(s.finish);
+              return `
+                <div class="flex-1 flex flex-col justify-between p-2.5 transition-all duration-300 ${finishCls}" style="background-color: ${s.hex}; color: ${txt};">
+                  ${showLabels ? `
+                    <span class="font-mono text-[10px] font-bold opacity-80">#${idx + 1}</span>
+                    <div class="space-y-1 break-words">
+                      <p class="text-xs font-bold leading-tight">${escapeHTML(s.name)}</p>
+                      <p class="text-[10px] opacity-85 font-medium">${escapeHTML(s.type)} · ${escapeHTML(s.finish)}</p>
+                      <p class="font-mono text-[10px] font-semibold opacity-90">${s.hex}</p>
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+        return;
+      }
+
+      // 2. HORIZONTAL LAYER STACK
+      if (state.arrangement === 'stack') {
+        canvas.innerHTML = `
+          <div class="flex-1 flex flex-col w-full min-h-[350px]">
+            ${spools.map((s, idx) => {
+              const txt = getContrastTextColor(s.hex);
+              const finishCls = getFinishClass(s.finish);
+              return `
+                <div
+                  class="flex-1 flex items-center justify-between px-4 py-2 border-b border-black/15 last:border-b-0 transition-all duration-300 ${finishCls}"
+                  style="background-color: ${s.hex}; color: ${txt};"
+                >
+                  ${showLabels ? `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="font-mono text-xs font-bold opacity-75">L${idx + 1}</span>
+                      <div class="truncate">
+                        <span class="text-xs font-bold">${escapeHTML(s.name)}</span>
+                        <span class="text-[11px] opacity-85 ml-1.5">${escapeHTML(s.type)} · ${escapeHTML(s.finish)}</span>
+                      </div>
+                    </div>
+                    <span class="font-mono text-xs font-semibold shrink-0 ml-2">${s.hex}</span>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+        return;
+      }
+
+      // 3. CONCENTRIC RINGS / TARGET
+      if (state.arrangement === 'rings') {
+        const size = 320;
+        const center = size / 2;
+        const maxR = 148;
+        const step = maxR / spools.length;
+
+        const circlesSvg = spools.map((s, idx) => {
+          const r = maxR - idx * step;
+          return `<circle cx="${center}" cy="${center}" r="${r}" fill="${s.hex}" stroke="rgba(15,23,42,0.35)" stroke-width="1.5" />`;
+        }).join('');
+
+        canvas.innerHTML = `
+          <div class="flex-1 flex flex-col items-center justify-center p-5 bg-slate-900 min-h-[350px]">
+            <svg viewBox="0 0 ${size} ${size}" class="w-full max-w-[290px] h-auto drop-shadow-2xl">
+              ${circlesSvg}
+            </svg>
+            ${showLabels ? `
+              <div class="flex flex-wrap items-center justify-center gap-1.5 mt-4">
+                ${spools.map((s, idx) => `
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-850 border border-slate-700 text-[11px] font-medium text-slate-200">
+                    <span class="w-2.5 h-2.5 rounded-full border border-white/25" style="background-color: ${s.hex};"></span>
+                    <span>${idx === 0 ? 'Outer' : idx === spools.length - 1 ? 'Core' : 'Ring ' + (idx + 1)}: ${escapeHTML(s.name)}</span>
+                  </span>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+        return;
+      }
+
+      // 4. CHECKERBOARD GRID
+      if (state.arrangement === 'checker') {
+        const cols = 6;
+        const rows = 6;
+        let cells = '';
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const spool = spools[(r + c) % spools.length];
+            const finishCls = getFinishClass(spool.finish);
+            cells += `<div class="w-full h-full ${finishCls}" style="background-color: ${spool.hex};"></div>`;
+          }
+        }
+
+        canvas.innerHTML = `
+          <div class="flex-1 flex flex-col min-h-[350px]">
+            <div class="flex-1 grid grid-cols-6 grid-rows-6 w-full min-h-[290px]">
+              ${cells}
+            </div>
+            ${showLabels ? `
+              <div class="bg-slate-950/90 border-t border-slate-800 px-3 py-2.5 flex flex-wrap items-center justify-center gap-2">
+                ${spools.map(s => `
+                  <div class="flex items-center gap-1.5 text-[11px] text-slate-200">
+                    <span class="w-3 h-3 rounded-sm border border-white/25" style="background-color: ${s.hex};"></span>
+                    <span class="font-semibold">${escapeHTML(s.name)}</span>
+                    <span class="font-mono text-slate-400 text-[10px]">${s.hex}</span>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+        return;
+      }
+
+      // 5. 3D PRINT PREVIEW
+      if (state.arrangement === 'print3d') {
+        const c = (i) => spools[i % spools.length].hex;
+        let svgGraphic = '';
+
+        if (state.printModel === 'benchy') {
+          svgGraphic = `
+            <svg viewBox="0 0 320 230" class="w-full max-w-[300px] h-auto drop-shadow-2xl">
+              <rect x="115" y="22" width="24" height="32" rx="3" fill="${c(3)}" stroke="#1e293b" stroke-width="2.5"/>
+              <rect x="112" y="18" width="30" height="7" rx="2" fill="${c(4)}" stroke="#1e293b" stroke-width="2"/>
+              <path d="M82 54 L178 54 L184 66 L76 66 Z" fill="${c(2)}" stroke="#1e293b" stroke-width="2.5" stroke-linejoin="round"/>
+              <path d="M86 66 L172 66 L176 125 L86 125 Z" fill="${c(1)}" stroke="#1e293b" stroke-width="2.5" stroke-linejoin="round"/>
+              <rect x="132" y="76" width="30" height="34" rx="4" fill="#0f172a" />
+              <rect x="96" y="76" width="24" height="34" rx="4" fill="#0f172a" />
+              <path d="M36 146 L278 146 L252 192 C246 201 236 205 224 205 L78 205 C64 205 52 196 46 182 Z" fill="${c(0)}" stroke="#1e293b" stroke-width="2.5" stroke-linejoin="round"/>
+              <path d="M28 125 L292 125 L278 146 L36 146 Z" fill="${c(2)}" stroke="#1e293b" stroke-width="2.5" stroke-linejoin="round"/>
+              <circle cx="222" cy="166" r="10" fill="${c(4)}" stroke="#1e293b" stroke-width="2.5"/>
+              <circle cx="222" cy="166" r="4" fill="#0f172a"/>
+              <ellipse cx="156" cy="213" rx="115" ry="7" fill="rgba(0,0,0,0.45)" />
+            </svg>
+          `;
+        } else if (state.printModel === 'vase') {
+          svgGraphic = `
+            <svg viewBox="0 0 260 250" class="w-full max-w-[235px] h-auto drop-shadow-2xl">
+              <path d="M84 22 L176 22 L168 62 L92 62 Z" fill="${c(4)}" stroke="#1e293b" stroke-width="2.2"/>
+              <path d="M92 62 L168 62 L188 104 L72 104 Z" fill="${c(3)}" stroke="#1e293b" stroke-width="2.2"/>
+              <path d="M72 104 L188 104 L196 148 L64 148 Z" fill="${c(2)}" stroke="#1e293b" stroke-width="2.2"/>
+              <path d="M64 148 L196 148 L178 192 L82 192 Z" fill="${c(1)}" stroke="#1e293b" stroke-width="2.2"/>
+              <path d="M82 192 L178 192 L164 226 L96 226 Z" fill="${c(0)}" stroke="#1e293b" stroke-width="2.2"/>
+              <path d="M130 22 L130 226 M106 22 L98 148 L112 226 M154 22 L162 148 L148 226" stroke="rgba(148,163,184,0.3)" stroke-width="1.5" fill="none"/>
+              <ellipse cx="130" cy="233" rx="64" ry="6" fill="rgba(0,0,0,0.45)" />
+            </svg>
+          `;
+        } else {
+          svgGraphic = `
+            <svg viewBox="0 0 260 240" class="w-full max-w-[235px] h-auto drop-shadow-2xl">
+              <polygon points="130,24 218,74 130,124 42,74" fill="${c(0)}" stroke="#1e293b" stroke-width="2.5" stroke-linejoin="round"/>
+              <polygon points="42,74 130,124 130,218 42,168" fill="${c(1)}" stroke="#1e293b" stroke-width="2.5" stroke-linejoin="round"/>
+              <polygon points="130,124 218,74 218,168 130,218" fill="${c(2)}" stroke="#1e293b" stroke-width="2.5" stroke-linejoin="round"/>
+              <text x="130" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-weight="800" font-size="28" fill="${getContrastTextColor(c(0))}" opacity="0.85">Z</text>
+              <text x="86" y="156" text-anchor="middle" font-family="JetBrains Mono, monospace" font-weight="800" font-size="30" fill="${getContrastTextColor(c(1))}" opacity="0.85">X</text>
+              <text x="174" y="156" text-anchor="middle" font-family="JetBrains Mono, monospace" font-weight="800" font-size="30" fill="${getContrastTextColor(c(2))}" opacity="0.85">Y</text>
+              <circle cx="130" cy="124" r="7" fill="${c(3)}" stroke="#1e293b" stroke-width="2"/>
+              <circle cx="130" cy="24" r="6" fill="${c(4)}" stroke="#1e293b" stroke-width="2"/>
+            </svg>
+          `;
+        }
+
+        canvas.innerHTML = `
+          <div class="flex-1 flex flex-col items-center justify-center p-4 bg-gradient-to-b from-slate-900 to-slate-950 min-h-[350px]">
+            ${svgGraphic}
+            ${showLabels ? `
+              <div class="flex flex-wrap items-center justify-center gap-1.5 mt-3">
+                ${spools.map((s, idx) => `
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-850 border border-slate-700 text-[11px] font-medium text-slate-200">
+                    <span class="w-2.5 h-2.5 rounded-full border border-white/25" style="background-color: ${s.hex};"></span>
+                    <span>#${idx + 1} ${escapeHTML(s.name)}</span>
+                  </span>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+    }
+
+    function renderSequenceList() {
+      const list = document.getElementById('sequenceList');
+      const spools = getSelectedSpools();
+
+      list.innerHTML = spools.map((s, idx) => `
+        <div class="flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-6 h-6 rounded-lg bg-slate-800 text-amber-400 font-mono text-xs font-bold flex items-center justify-center shrink-0">
+              ${idx + 1}
+            </span>
+            <span class="w-7 h-7 rounded-lg shrink-0 ${getFinishClass(s.finish)}" style="background-color: ${s.hex}; ${getSwatchBorderStyle(s.hex)}"></span>
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-white truncate">${escapeHTML(s.name)}</p>
+              <p class="text-[11px] text-slate-400 truncate">${escapeHTML(s.type)} · ${escapeHTML(s.finish)} · <span class="font-mono">${s.hex}</span></p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1 shrink-0">
+            <button
+              onclick="moveSelectedSpool(${idx}, -1)"
+              ${idx === 0 ? 'disabled' : ''}
+              aria-label="Move earlier"
+              class="p-2 rounded-lg bg-slate-800 text-slate-200 disabled:opacity-30 hover:bg-slate-700 transition"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+            </button>
+            <button
+              onclick="moveSelectedSpool(${idx}, 1)"
+              ${idx === spools.length - 1 ? 'disabled' : ''}
+              aria-label="Move later"
+              class="p-2 rounded-lg bg-slate-800 text-slate-200 disabled:opacity-30 hover:bg-slate-700 transition"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <button
+              onclick="toggleSelectSpool('${s.id}')"
+              aria-label="Remove from comparison"
+              class="p-2 rounded-lg bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 transition ml-0.5"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderQuickAddStrip() {
+      const container = document.getElementById('quickAddStripContainer');
+      const strip = document.getElementById('quickAddStrip');
+      const unselected = state.spools.filter(s => !state.selectedIds.includes(s.id));
+
+      if (state.selectedIds.length >= 5 || unselected.length === 0) {
+        container.classList.add('hidden');
+        return;
+      }
+
+      container.classList.remove('hidden');
+      strip.innerHTML = unselected.map(s => `
+        <button
+          onclick="toggleSelectSpool('${s.id}')"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium text-slate-200 shrink-0 active:scale-95 transition"
+        >
+          <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${s.hex}; ${getSwatchBorderStyle(s.hex)}"></span>
+          <span class="truncate max-w-[130px]">${escapeHTML(s.name)}</span>
+          <span class="text-amber-400 font-bold">+</span>
+        </button>
+      `).join('');
+    }
+
+    function renderAll() {
+      renderFilterBars();
+      renderSpoolList();
+      updateHeaderAndBadges();
+      if (state.activeTab === 'studio') {
+        renderStudio();
+      }
+    }
+
+    // =========================================================================
+    // ADD / EDIT SPOOL MODAL LOGIC
+    // =========================================================================
+    function setupFormControls() {
+      const picker = document.getElementById('colorPickerInput');
+      const hexInput = document.getElementById('hexTextInput');
+      const errMsg = document.getElementById('hexErrorMsg');
+
+      picker.addEventListener('input', (e) => {
+        hexInput.value = e.target.value.toUpperCase();
+        errMsg.classList.add('hidden');
+      });
+
+      hexInput.addEventListener('input', (e) => {
+        let val = e.target.value.trim();
+        if (val && !val.startsWith('#')) {
+          val = '#' + val;
+          e.target.value = val;
+        }
+        const normalized = normalizeHex(val);
+        if (normalized) {
+          picker.value = normalized;
+          errMsg.classList.add('hidden');
+        }
+      });
+
+      document.getElementById('brandQuickChips').innerHTML = POPULAR_BRANDS.map(b => `
+        <button
+          type="button"
+          onclick="document.getElementById('brandInput').value = '${b}'"
+          class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-slate-300 transition"
+        >
+          ${b}
+        </button>
+      `).join('');
+
+      renderFormPills();
+    }
+
+    function renderFormPills() {
+      document.getElementById('materialPills').innerHTML = MATERIAL_TYPES.map(mat => {
+        const active = state.selectedFormMaterial === mat;
+        return `
+          <button
+            type="button"
+            onclick="selectFormMaterial('${mat}')"
+            class="py-2 px-1.5 rounded-xl text-[11px] font-bold border transition ${
+              active
+                ? 'bg-amber-500 text-slate-950 border-amber-400'
+                : 'bg-slate-850 text-slate-300 border-slate-700 hover:border-slate-600'
+            }"
+          >
+            ${mat}
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('finishPills').innerHTML = FINISH_TAGS.map(fin => {
+        const active = state.selectedFormFinish === fin;
+        return `
+          <button
+            type="button"
+            onclick="selectFormFinish('${fin}')"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+              active
+                ? 'bg-amber-500/20 text-amber-300 border-amber-500'
+                : 'bg-slate-850 text-slate-400 border-slate-700 hover:text-slate-200'
+            }"
+          >
+            ${fin}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectFormMaterial(mat) {
+      state.selectedFormMaterial = mat;
+      renderFormPills();
+    }
+
+    function selectFormFinish(fin) {
+      state.selectedFormFinish = fin;
+      renderFormPills();
+    }
+
+    function openSpoolModal(spoolId = null) {
+      const modal = document.getElementById('spoolModal');
+      const title = document.getElementById('spoolModalTitle');
+      const editIdInput = document.getElementById('editSpoolId');
+      const picker = document.getElementById('colorPickerInput');
+      const hexInput = document.getElementById('hexTextInput');
+      const nameInput = document.getElementById('colorNameInput');
+      const brandInput = document.getElementById('brandInput');
+      const qtyNoteInput = document.getElementById('qtyNoteInput');
+      document.getElementById('hexErrorMsg').classList.add('hidden');
+
+      if (spoolId) {
+        const spool = state.spools.find(s => s.id === spoolId);
+        if (!spool) return;
+        title.textContent = 'Edit Filament Spool';
+        editIdInput.value = spool.id;
+        picker.value = spool.hex;
+        hexInput.value = spool.hex;
+        nameInput.value = spool.name;
+        brandInput.value = spool.brand;
+        qtyNoteInput.value = spool.qtyNote || '';
+        state.selectedFormMaterial = spool.type || 'PLA';
+        state.selectedFormFinish = spool.finish || 'Glossy';
+      } else {
+        title.textContent = 'Add Filament Spool';
+        editIdInput.value = '';
+        const randomHex = '#' + Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0').toUpperCase();
+        picker.value = randomHex;
+        hexInput.value = randomHex;
+        nameInput.value = '';
+        brandInput.value = 'Bambu Lab';
+        qtyNoteInput.value = '1 spool (1kg, With Spool)';
+        state.selectedFormMaterial = 'PLA';
+        state.selectedFormFinish = 'Matte';
+      }
+
+      renderFormPills();
+      modal.classList.remove('hidden');
+    }
+
+    function closeSpoolModal() {
+      document.getElementById('spoolModal').classList.add('hidden');
+    }
+
+    function saveSpool(event) {
+      event.preventDefault();
+      const rawHex = document.getElementById('hexTextInput').value;
+      const validHex = normalizeHex(rawHex);
+      if (!validHex) {
+        document.getElementById('hexErrorMsg').classList.remove('hidden');
+        return;
+      }
+
+      const id = document.getElementById('editSpoolId').value;
+      const name = document.getElementById('colorNameInput').value.trim();
+      const brand = document.getElementById('brandInput').value.trim();
+      const qtyNote = document.getElementById('qtyNoteInput').value.trim();
+      const type = state.selectedFormMaterial;
+      const finish = state.selectedFormFinish;
+
+      if (id) {
+        const idx = state.spools.findIndex(s => s.id === id);
+        if (idx > -1) {
+          state.spools[idx] = { ...state.spools[idx], hex: validHex, name, brand, type, finish, qtyNote };
+          showToast('Spool updated');
+        }
+      } else {
+        const newSpool = {
+          id: 'sp_' + Date.now(),
+          hex: validHex,
+          name,
+          brand,
+          type,
+          finish,
+          qtyNote
+        };
+        state.spools.unshift(newSpool);
+        showToast('New spool added to rack');
+      }
+
+      saveSpoolsToStorage();
+      closeSpoolModal();
+      renderAll();
+    }
+
+    function promptDeleteSpool(id) {
+      const spool = state.spools.find(s => s.id === id);
+      if (!spool) return;
+      showConfirmDialog(
+        'Delete Filament Spool?',
+        `Remove "${spool.name}" (${spool.brand} ${spool.type}) from your inventory?`,
+        () => {
+          state.spools = state.spools.filter(s => s.id !== id);
+          state.selectedIds = state.selectedIds.filter(selId => selId !== id);
+          saveSpoolsToStorage();
+          saveSelectionToStorage();
+          renderAll();
+          showToast('Spool removed');
+        }
+      );
+    }
+
+    // =========================================================================
+    // DATA MANAGEMENT (EXPORT / IMPORT / RESTORE BAMBU ORDERS)
+    // =========================================================================
+    function openDataModal() {
+      document.getElementById('dataModal').classList.remove('hidden');
+    }
+
+    function closeDataModal() {
+      document.getElementById('dataModal').classList.add('hidden');
+    }
+
+    function exportInventoryJSON() {
+      const payload = {
+        app: 'Filament Studio',
+        exportedAt: new Date().toISOString(),
+        spools: state.spools
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `filament-rack-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON downloaded');
+    }
+
+    function importInventoryJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          const importedList = Array.isArray(data) ? data : data.spools;
+          if (!Array.isArray(importedList)) throw new Error('Invalid format');
+
+          const sanitized = importedList
+            .filter(item => item && item.name && normalizeHex(item.hex))
+            .map((item, idx) => ({
+              id: item.id || `sp_imp_${Date.now()}_${idx}`,
+              name: String(item.name).trim(),
+              hex: normalizeHex(item.hex),
+              type: MATERIAL_TYPES.includes(item.type) ? item.type : 'PLA',
+              brand: String(item.brand || 'Bambu Lab').trim(),
+              finish: FINISH_TAGS.includes(item.finish) ? item.finish : 'Glossy',
+              qtyNote: item.qtyNote ? String(item.qtyNote).trim() : ''
+            }));
+
+          state.spools = sanitized;
+          state.selectedIds = sanitized.slice(0, 4).map(s => s.id);
+          saveSpoolsToStorage();
+          saveSelectionToStorage();
+          closeDataModal();
+          renderAll();
+          showToast(`Imported ${sanitized.length} filaments`);
+        } catch (err) {
+          showToast('Invalid backup JSON file');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function restoreBambuOrders() {
+      closeDataModal();
+      showConfirmDialog(
+        'Restore Bambu Lab Orders?',
+        'This will reset your rack to the 21 filaments from your Bambu Lab store orders (Sep–Nov 2026).',
+        () => {
+          state.spools = BAMBU_ORDER_SPOOLS.map(s => ({ ...s }));
+          state.selectedIds = [...DEFAULT_SELECTED_IDS];
+          saveSpoolsToStorage();
+          saveSelectionToStorage();
+          renderAll();
+          showToast('Restored 21 Bambu Lab filaments');
+        }
+      );
+    }
+
+    function clearAllSpools() {
+      closeDataModal();
+      showConfirmDialog(
+        'Clear Entire Rack?',
+        'This will remove all spools so you can build your rack from scratch.',
+        () => {
+          state.spools = [];
+          state.selectedIds = [];
+          saveSpoolsToStorage();
+          saveSelectionToStorage();
+          renderAll();
+          showToast('All spools cleared');
+        }
+      );
+    }
+
+    // =========================================================================
+    // CLIPBOARD, TOAST & CUSTOM CONFIRM DIALOG
+    // =========================================================================
+    function copyHex(hex) {
+      const tempInput = document.createElement('input');
+      tempInput.value = hex;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        showToast(`Copied ${hex}`);
+      } catch (err) {
+        showToast('Could not copy hex');
+      }
+      document.body.removeChild(tempInput);
+    }
+
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastText').textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    function showConfirmDialog(title, message, onConfirm) {
+      const dialog = document.getElementById('confirmDialog');
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+
+      const cancelBtn = document.getElementById('confirmCancelBtn');
+      const okBtn = document.getElementById('confirmOkBtn');
+
+      const cleanup = () => {
+        dialog.classList.add('hidden');
+        cancelBtn.onclick = null;
+        okBtn.onclick = null;
+      };
+
+      cancelBtn.onclick = cleanup;
+      okBtn.onclick = () => {
+        cleanup();
+        onConfirm();
+      };
+
+      dialog.classList.remove('hidden');
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
