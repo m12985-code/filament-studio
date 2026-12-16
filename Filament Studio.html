@@ -1,0 +1,1523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<title>Filament Studio</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card-hi: #273549;
+    --border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #f97316;
+    --accent2: #38bdf8;
+    --danger: #ef4444;
+    --ok: #22c55e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: 84px;
+    overflow-x: hidden;
+  }
+  button, input, select, textarea {
+    font-family: inherit;
+    color: inherit;
+    background: none;
+    border: none;
+    outline: none;
+  }
+  button { cursor: pointer; }
+  .hidden { display: none !important; }
+
+  /* Error Banner */
+  #errBanner {
+    background: #7f1d1d; color: #fecaca; font-size: 12px;
+    padding: 8px 12px; border-bottom: 1px solid #ef4444;
+  }
+
+  /* Header */
+  header {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(15, 23, 42, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .brand-row { display: flex; align-items: center; gap: 10px; }
+  .logo-box {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), #ea580c);
+    display: grid; place-items: center; font-weight: 800; color: #fff;
+    box-shadow: 0 4px 12px rgba(249, 115, 22, 0.35);
+  }
+  .title-wrap h1 { font-size: 17px; font-weight: 700; line-height: 1.2; }
+  .title-wrap p { font-size: 12px; color: var(--muted); }
+  .icon-btn {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: var(--card); border: 1px solid var(--border);
+    display: grid; place-items: center; font-size: 18px;
+  }
+  .icon-btn:active { transform: scale(0.95); }
+
+  /* Containers */
+  main { max-width: 680px; margin: 0 auto; padding: 12px 14px; }
+
+  /* Controls */
+  .search-wrap {
+    position: relative; margin-bottom: 10px;
+  }
+  .search-wrap input {
+    width: 100%; background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 36px 10px 14px; font-size: 14px;
+  }
+  .search-wrap input:focus { border-color: var(--accent2); }
+  .clear-search {
+    position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+    color: var(--muted); font-size: 16px; padding: 4px;
+  }
+  .filter-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 10px;
+  }
+  select.brand-select {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 7px 10px; font-size: 13px; max-width: 58%;
+  }
+  .sel-pill {
+    font-size: 12px; font-weight: 600; padding: 6px 10px;
+    border-radius: 999px; background: var(--card); border: 1px solid var(--border);
+    color: var(--accent2);
+  }
+  .sel-pill.active { background: rgba(56, 189, 248, 0.15); border-color: var(--accent2); }
+
+  /* Pills Row */
+  .pills-row {
+    display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px;
+    margin-bottom: 8px; scrollbar-width: none;
+  }
+  .pills-row::-webkit-scrollbar { display: none; }
+  .pill {
+    flex: 0 0 auto; padding: 6px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; background: var(--card);
+    border: 1px solid var(--border); color: var(--muted);
+  }
+  .pill.active {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+  }
+
+  /* Spool Grid */
+  .spool-grid { display: grid; gap: 10px; }
+  .spool-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 12px;
+    display: flex; align-items: center; gap: 12px;
+    transition: border-color 0.15s;
+  }
+  .spool-card.selected {
+    border-color: var(--accent2);
+    box-shadow: 0 0 0 1px var(--accent2);
+  }
+  .swatch {
+    width: 46px; height: 46px; border-radius: 12px; flex-shrink: 0;
+    border: 2px solid rgba(255,255,255,0.18);
+    position: relative; display: grid; place-items: center;
+  }
+  .swatch::after {
+    content: ""; width: 14px; height: 14px; border-radius: 50%;
+    background: var(--bg); border: 2px solid rgba(255,255,255,0.25);
+  }
+  .spool-info { flex: 1; min-width: 0; }
+  .spool-top { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+  .spool-name {
+    font-size: 15px; font-weight: 700; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .badge {
+    font-size: 10px; font-weight: 700; padding: 2px 6px;
+    border-radius: 6px; background: #0f172a; color: var(--accent2);
+    border: 1px solid var(--border); flex-shrink: 0;
+  }
+  .spool-sub { font-size: 12px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; }
+  .spool-note { font-size: 11px; color: #cbd5e1; margin-top: 3px; opacity: 0.85; }
+  .spool-actions {
+    display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+  }
+  .qty-row {
+    display: flex; align-items: center; gap: 4px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 2px;
+  }
+  .qty-btn {
+    width: 24px; height: 24px; border-radius: 6px;
+    font-weight: 700; font-size: 14px; display: grid; place-items: center;
+  }
+  .qty-btn:active { background: var(--card-hi); }
+  .qty-val { font-size: 12px; font-weight: 700; min-width: 22px; text-align: center; }
+  .card-btns { display: flex; gap: 5px; }
+  .mini-btn {
+    font-size: 11px; font-weight: 600; padding: 4px 8px;
+    border-radius: 7px; background: var(--bg); border: 1px solid var(--border);
+  }
+  .mini-btn.pick.on { background: var(--accent2); color: #0f172a; border-color: var(--accent2); }
+  .mini-btn.del { color: #fca5a5; }
+
+  /* Color Studio */
+  .studio-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 14px; margin-bottom: 12px;
+  }
+  .studio-card h2 { font-size: 15px; margin-bottom: 4px; }
+  .studio-card p.hint { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+  .palette-strip {
+    display: flex; height: 84px; border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--border); margin-bottom: 12px;
+  }
+  .palette-col {
+    flex: 1; display: flex; flex-direction: column; justify-content: flex-end;
+    padding: 6px; font-size: 10px; font-weight: 700;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.85);
+  }
+  .arrangements {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+    gap: 8px; margin-bottom: 12px;
+  }
+  .arr-box {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px; text-align: center;
+  }
+  .arr-box span { display: block; font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .rings-wrap { display: flex; justify-content: center; align-items: center; height: 64px; }
+  .selected-list { display: grid; gap: 8px; }
+  .sel-item {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 10px; font-size: 13px;
+  }
+  .sel-left { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); }
+  .suggest-grid { display: grid; gap: 8px; margin-top: 8px; }
+
+  /* Bottom Nav */
+  nav.bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 25;
+    background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(10px);
+    border-top: 1px solid var(--border);
+    display: flex; justify-content: space-around; align-items: center;
+    height: 66px; padding: 0 12px;
+  }
+  .nav-btn {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    font-size: 11px; font-weight: 600; color: var(--muted); padding: 6px 14px;
+  }
+  .nav-btn.active { color: var(--accent); }
+  .nav-btn span.ico { font-size: 18px; }
+  .fab-add {
+    width: 52px; height: 52px; border-radius: 16px;
+    background: linear-gradient(135deg, var(--accent), #ea580c);
+    color: #fff; font-size: 28px; font-weight: 700;
+    display: grid; place-items: center;
+    margin-top: -18px; box-shadow: 0 6px 18px rgba(249, 115, 22, 0.45);
+  }
+  .fab-add:active { transform: scale(0.94); }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 40;
+    background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(4px);
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  @media (min-width: 600px) {
+    .modal-backdrop { align-items: center; padding: 16px; }
+  }
+  .modal {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 20px 20px 0 0; width: 100%; max-width: 540px;
+    max-height: 88vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  @media (min-width: 600px) { .modal { border-radius: 18px; } }
+  .modal-head {
+    padding: 14px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-head h3 { font-size: 16px; font-weight: 700; }
+  .modal-body { padding: 14px 16px; overflow-y: auto; }
+
+  /* Tabs inside Add Modal */
+  .tab-switch {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    background: var(--bg); padding: 4px; border-radius: 12px;
+    border: 1px solid var(--border); margin-bottom: 12px;
+  }
+  .tab-opt {
+    padding: 8px; border-radius: 9px; font-size: 13px; font-weight: 700;
+    color: var(--muted); text-align: center;
+  }
+  .tab-opt.active { background: var(--accent); color: #fff; }
+
+  /* Archive List */
+  .archive-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .archive-list { display: grid; gap: 8px; max-height: 46vh; overflow-y: auto; }
+  .arch-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 11px; padding: 8px 10px;
+  }
+  .arch-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .arch-swatch {
+    width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+  .arch-meta { min-width: 0; }
+  .arch-title {
+    font-size: 13px; font-weight: 700; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .arch-sub { font-size: 11px; color: var(--muted); }
+  .in-rack-tag {
+    font-size: 10px; color: var(--ok); font-weight: 700; margin-left: 4px;
+  }
+  .arch-btns { display: flex; gap: 5px; flex-shrink: 0; }
+  .btn-primary {
+    background: var(--accent); color: #fff; font-weight: 700;
+    padding: 9px 14px; border-radius: 10px; font-size: 13px;
+  }
+  .btn-secondary {
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); font-weight: 600;
+    padding: 9px 14px; border-radius: 10px; font-size: 13px;
+  }
+  .btn-danger {
+    background: rgba(239, 68, 68, 0.15); border: 1px solid var(--danger);
+    color: #fca5a5; font-weight: 700;
+    padding: 9px 14px; border-radius: 10px; font-size: 13px;
+  }
+
+  /* Form */
+  .form-grid { display: grid; gap: 10px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .field input, .field select, .field textarea {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 9px 11px; font-size: 14px;
+  }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hex-row { display: flex; gap: 8px; align-items: center; }
+  .hex-row input[type="color"] {
+    width: 46px; height: 40px; padding: 2px; border-radius: 10px; cursor: pointer;
+  }
+
+  /* Toast */
+  #toast {
+    position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+    background: #0f172a; border: 1px solid var(--accent2); color: #fff;
+    padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    z-index: 60; box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+  }
+  .empty-state {
+    text-align: center; padding: 36px 16px; color: var(--muted); font-size: 14px;
+  }
+</style>
+</head>
+<body>
+
+<div id="errBanner" class="hidden"></div>
+
+<header>
+  <div class="brand-row">
+    <div class="logo-box">FS</div>
+    <div class="title-wrap">
+      <h1>Filament Studio</h1>
+      <p id="rackCountText">0 filaments in rack</p>
+    </div>
+  </div>
+  <button class="icon-btn" id="openSettingsBtn" title="Settings & Backups">&#9881;</button>
+</header>
+
+<main>
+  <!-- MY SPOOLS VIEW -->
+  <section id="viewSpools">
+    <div class="search-wrap">
+      <input type="text" id="searchInput" placeholder="Search color, brand, type, SKU, hex, notes...">
+      <button class="clear-search hidden" id="clearSearchBtn">&times;</button>
+    </div>
+
+    <div class="filter-bar">
+      <select class="brand-select" id="brandFilter">
+        <option value="ALL">All Brands</option>
+      </select>
+      <button class="sel-pill" id="selectedBadge" title="Open Color Studio">0/5 selected</button>
+    </div>
+
+    <div class="pills-row" id="typePills"></div>
+    <div class="spool-grid" id="spoolGrid"></div>
+  </section>
+
+  <!-- COLOR STUDIO VIEW -->
+  <section id="viewStudio" class="hidden">
+    <div class="studio-card">
+      <h2>Multi-Color Arrangement Studio</h2>
+      <p class="hint">Select up to 5 spools from My Spools to preview multi-material / AMS color pairings.</p>
+
+      <div id="studioEmpty" class="empty-state">
+        No spools selected yet. Tap <strong>+ Studio</strong> on up to 5 spools in your rack.
+      </div>
+
+      <div id="studioContent" class="hidden">
+        <div class="palette-strip" id="paletteStrip"></div>
+
+        <div class="arrangements">
+          <div class="arr-box">
+            <div class="rings-wrap" id="ringPreview"></div>
+            <span>Concentric Spool Rings</span>
+          </div>
+          <div class="arr-box">
+            <div class="rings-wrap" id="layerPreview"></div>
+            <span>Stacked Layer Stripes</span>
+          </div>
+          <div class="arr-box">
+            <div class="rings-wrap" id="gridPreview"></div>
+            <span>Infill / Checkerboard</span>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="font-size:13px;">Active Palette (<span id="studioCount">0</span>/5)</strong>
+          <button class="mini-btn del" id="clearSelBtn">Clear Selection</button>
+        </div>
+        <div class="selected-list" id="selectedList"></div>
+      </div>
+    </div>
+
+    <div class="studio-card" id="harmonyCard">
+      <h2>Rack Pairing Suggestions</h2>
+      <p class="hint">High-contrast and complementary spools currently in your rack:</p>
+      <div class="suggest-grid" id="harmonyList"></div>
+    </div>
+  </section>
+</main>
+
+<!-- BOTTOM NAVIGATION -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" id="navSpools">
+    <span class="ico">&#128230;</span>
+    <span>My Spools</span>
+  </button>
+  <button class="fab-add" id="fabAddBtn" title="Add Filament">+</button>
+  <button class="nav-btn" id="navStudio">
+    <span class="ico">&#127912;</span>
+    <span>Color Studio</span>
+  </button>
+</nav>
+
+<!-- ADD / EDIT SPOOL MODAL -->
+<div class="modal-backdrop hidden" id="addModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="addModalTitle">Add Filament Spool</h3>
+      <button class="icon-btn" id="closeAddModal">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="tab-switch" id="addTabSwitch">
+        <button class="tab-opt active" data-tab="archive">Catalog Archive</button>
+        <button class="tab-opt" data-tab="manual">Manual Entry</button>
+      </div>
+
+      <!-- ARCHIVE TAB -->
+      <div id="tabArchive">
+        <div class="search-wrap">
+          <input type="text" id="archSearch" placeholder="Filter Bambu Lab, Sunlu & Custom / Saved...">
+        </div>
+        <div class="archive-filters">
+          <button class="pill active" data-abrand="ALL">All</button>
+          <button class="pill" data-abrand="Bambu Lab">Bambu Lab</button>
+          <button class="pill" data-abrand="Sunlu">Sunlu</button>
+          <button class="pill" data-abrand="CUSTOM" id="archCustomTab">Custom / Saved (0)</button>
+        </div>
+        <div class="archive-filters">
+          <button class="pill active" data-atype="ALL">All Types</button>
+          <button class="pill" data-atype="PLA">PLA</button>
+          <button class="pill" data-atype="PETG">PETG</button>
+          <button class="pill" data-atype="OTHER">Other</button>
+        </div>
+        <div class="archive-list" id="archiveList"></div>
+      </div>
+
+      <!-- MANUAL ENTRY TAB -->
+      <form id="manualForm" class="form-grid hidden">
+        <input type="hidden" id="editId">
+        <div class="row-2">
+          <div class="field">
+            <label>Brand</label>
+            <input type="text" id="fBrand" required placeholder="e.g. Bambu Lab, Polymaker">
+          </div>
+          <div class="field">
+            <label>Material Type</label>
+            <select id="fType">
+              <option>PLA</option>
+              <option>PLA Matte</option>
+              <option>PLA+</option>
+              <option>PLA Silk</option>
+              <option>PETG</option>
+              <option>PETG HF</option>
+              <option>ABS</option>
+              <option>ASA</option>
+              <option>PC</option>
+              <option>TPU</option>
+              <option>Nylon</option>
+              <option>Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label>Color Name</label>
+            <input type="text" id="fName" required placeholder="e.g. Mandarin Orange">
+          </div>
+          <div class="field">
+            <label>SKU / Code (Optional)</label>
+            <input type="text" id="fSku" placeholder="e.g. 10300">
+          </div>
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label>Hex Color</label>
+            <div class="hex-row">
+              <input type="color" id="fColorPick" value="#f97316">
+              <input type="text" id="fHex" value="#F97316" maxlength="7" required>
+            </div>
+          </div>
+          <div class="field">
+            <label>Spool Count</label>
+            <input type="number" id="fQty" min="0" step="0.5" value="1" required>
+          </div>
+        </div>
+        <div class="field">
+          <label>Notes (Optional)</label>
+          <input type="text" id="fNote" placeholder="e.g. Refill spool, dried, AMS Slot 1">
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px;">
+          <button type="button" class="btn-secondary" id="cancelManualBtn">Cancel</button>
+          <button type="submit" class="btn-primary">Save Spool</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS / BACKUP MODAL -->
+<div class="modal-backdrop hidden" id="settingsModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Rack Data &amp; Backups</h3>
+      <button class="icon-btn" id="closeSettingsModal">&times;</button>
+    </div>
+    <div class="modal-body form-grid">
+      <p style="font-size:12px;color:var(--muted);">
+        Your spool inventory is stored locally on your device. Export a JSON backup anytime to transfer or safeguard your rack.
+      </p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn-primary" id="exportJsonBtn">Download JSON Backup</button>
+        <button class="btn-secondary" id="copyJsonBtn">Copy JSON</button>
+      </div>
+      <div class="field" style="margin-top:6px;">
+        <label>Import JSON Backup (Paste JSON or select file)</label>
+        <textarea id="importJsonArea" rows="4" placeholder='[{"brand":"Bambu Lab","type":"PLA","name":"Black","hex":"#111111","qty":1}]'></textarea>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn-secondary" id="importPasteBtn">Import Pasted JSON</button>
+        <label class="btn-secondary" style="cursor:pointer;">
+          Upload .json File
+          <input type="file" id="importFileInput" accept=".json,application/json" class="hidden">
+        </label>
+      </div>
+      <hr style="border-color:var(--border);margin:6px 0;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:12px;color:var(--muted);">Reset Options</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-danger" id="clearAllBtn">Clear Active Rack</button>
+          <button class="btn-danger" id="clearCustomBtn" style="opacity:0.85;">Clear Custom Archive</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script>
+window.onerror = function(msg, src, line) {
+  var b = document.getElementById('errBanner');
+  if (b) {
+    b.textContent = 'App Error: ' + msg + ' (Line ' + line + ')';
+    b.classList.remove('hidden');
+  }
+};
+
+(function() {
+  const STORAGE_KEY = 'filament_studio_rack_v1';
+  const SEL_KEY = 'filament_studio_sel_v1';
+  const CUSTOM_ARCHIVE_KEY = 'filament_studio_custom_archive';
+
+  // Safe Storage Wrapper (prevents SecurityError in sandboxed iframes)
+  let memStore = {};
+  const safeStore = {
+    get(k) {
+      try { return window.localStorage.getItem(k); }
+      catch (e) { return Object.prototype.hasOwnProperty.call(memStore, k) ? memStore[k] : null; }
+    },
+    set(k, v) {
+      try { window.localStorage.setItem(k, v); }
+      catch (e) { memStore[k] = v; }
+    }
+  };
+
+  // Default 21 Bambu Lab spools
+  const DEFAULT_RACK = [
+    { id: 's1', brand: 'Bambu Lab', type: 'PLA', name: 'Jade White', sku: '10100', hex: '#F4F6F8', qty: 1, note: '1x With Spool' },
+    { id: 's2', brand: 'Bambu Lab', type: 'PLA', name: 'Black', sku: '10101', hex: '#141517', qty: 2, note: '2x Spools' },
+    { id: 's3', brand: 'Bambu Lab', type: 'PLA', name: 'Silver', sku: '10102', hex: '#A6A9AA', qty: 1, note: '' },
+    { id: 's4', brand: 'Bambu Lab', type: 'PLA', name: 'Gray', sku: '10103', hex: '#8E9089', qty: 1, note: '' },
+    { id: 's5', brand: 'Bambu Lab', type: 'PLA', name: 'Red', sku: '10200', hex: '#C12E1F', qty: 1, note: '' },
+    { id: 's6', brand: 'Bambu Lab', type: 'PLA', name: 'Magenta', sku: '10202', hex: '#EC008C', qty: 1, note: '' },
+    { id: 's7', brand: 'Bambu Lab', type: 'PLA', name: 'Mandarin Orange', sku: '10300', hex: '#FF6A13', qty: 1, note: '' },
+    { id: 's8', brand: 'Bambu Lab', type: 'PLA', name: 'Yellow', sku: '10400', hex: '#F4EE2A', qty: 1, note: '' },
+    { id: 's9', brand: 'Bambu Lab', type: 'PLA', name: 'Gold', sku: '10401', hex: '#E4BD68', qty: 1, note: '' },
+    { id: 's10', brand: 'Bambu Lab', type: 'PLA', name: 'Bambu Green', sku: '10501', hex: '#00AE42', qty: 1, note: '' },
+    { id: 's11', brand: 'Bambu Lab', type: 'PLA', name: 'Cyan', sku: '10603', hex: '#0086D6', qty: 1, note: '' },
+    { id: 's12', brand: 'Bambu Lab', type: 'PLA', name: 'Blue', sku: '10600', hex: '#0A2989', qty: 1, note: '' },
+    { id: 's13', brand: 'Bambu Lab', type: 'PLA', name: 'Bronze', sku: '10801', hex: '#847D48', qty: 1, note: '' },
+    { id: 's14', brand: 'Bambu Lab', type: 'PLA Matte', name: 'Ivory White', sku: '11100', hex: '#EAE6DF', qty: 1, note: '' },
+    { id: 's15', brand: 'Bambu Lab', type: 'PLA Matte', name: 'Charcoal', sku: '11101', hex: '#262729', qty: 1, note: '' },
+    { id: 's16', brand: 'Bambu Lab', type: 'PLA Matte', name: 'Sakura Pink', sku: '11201', hex: '#E8AFCF', qty: 1, note: '' },
+    { id: 's17', brand: 'Bambu Lab', type: 'PLA Matte', name: 'Terracotta', sku: '11203', hex: '#B15533', qty: 1, note: '' },
+    { id: 's18', brand: 'Bambu Lab', type: 'PLA Matte', name: 'Desert Tan', sku: '11401', hex: '#E8DBB7', qty: 1, note: '' },
+    { id: 's19', brand: 'Bambu Lab', type: 'PLA Matte', name: 'Ice Blue', sku: '11601', hex: '#A3D8E1', qty: 1, note: '' },
+    { id: 's20', brand: 'Bambu Lab', type: 'PETG', name: 'Translucent Clear', sku: '32101', hex: '#CBD5E1', qty: 1, note: '' },
+    { id: 's21', brand: 'Bambu Lab', type: 'ABS', name: 'Black', sku: '40100', hex: '#18181B', qty: 1, note: '' }
+  ];
+
+  // Curated Bambu Lab & Sunlu (PLA & PETG) Catalog Archive
+  const ARCHIVE = [
+    // Bambu Lab PLA Basic
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Jade White', sku: '10100', hex: '#F4F6F8' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Black', sku: '10101', hex: '#141517' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Silver', sku: '10102', hex: '#A6A9AA' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Gray', sku: '10103', hex: '#8E9089' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Blue Grey', sku: '10104', hex: '#5B6579' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Dark Gray', sku: '10105', hex: '#545454' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Red', sku: '10200', hex: '#C12E1F' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Beige', sku: '10201', hex: '#F7E6DE' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Magenta', sku: '10202', hex: '#EC008C' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Pink', sku: '10203', hex: '#F55A74' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Hot Pink', sku: '10204', hex: '#F5547C' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Maroon Red', sku: '10205', hex: '#9D2235' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Mandarin Orange', sku: '10300', hex: '#FF6A13' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Pumpkin Orange', sku: '10301', hex: '#FF9016' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Yellow', sku: '10400', hex: '#F4EE2A' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Gold', sku: '10401', hex: '#E4BD68' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Sunflower Yellow', sku: '10402', hex: '#FEC600' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Bambu Green', sku: '10501', hex: '#00AE42' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Mistletoe Green', sku: '10502', hex: '#3F8E43' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Bright Green', sku: '10503', hex: '#BECF00' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Blue', sku: '10600', hex: '#0A2989' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Cyan', sku: '10603', hex: '#0086D6' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Cobalt Blue', sku: '10604', hex: '#0056B8' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Turquoise', sku: '10605', hex: '#00B1B7' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Purple', sku: '10700', hex: '#5E43B7' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Indigo Purple', sku: '10701', hex: '#482960' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Brown', sku: '10800', hex: '#9D432C' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Bronze', sku: '10801', hex: '#847D48' },
+    { brand: 'Bambu Lab', type: 'PLA', name: 'Cocoa Brown', sku: '10802', hex: '#6F5034' },
+    // Bambu Lab PLA Matte
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Ivory White', sku: '11100', hex: '#EAE6DF' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Charcoal', sku: '11101', hex: '#262729' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Ash Gray', sku: '11102', hex: '#9B9EA0' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Bone White', sku: '11103', hex: '#CBC6B8' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Nardo Gray', sku: '11104', hex: '#757575' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Scarlet Red', sku: '11200', hex: '#DE4343' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Sakura Pink', sku: '11201', hex: '#E8AFCF' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Dark Red', sku: '11202', hex: '#BB3D43' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Terracotta', sku: '11203', hex: '#B15533' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Plum', sku: '11204', hex: '#950051' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Mandarin Orange', sku: '11300', hex: '#F99963' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Lemon Yellow', sku: '11400', hex: '#F7D959' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Desert Tan', sku: '11401', hex: '#E8DBB7' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Grass Green', sku: '11500', hex: '#61C680' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Dark Green', sku: '11501', hex: '#68724D' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Apple Green', sku: '11502', hex: '#C2E189' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Marine Blue', sku: '11600', hex: '#0078BF' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Ice Blue', sku: '11601', hex: '#A3D8E1' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Dark Blue', sku: '11602', hex: '#042F56' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Sky Blue', sku: '11603', hex: '#56B7E6' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Lilac Purple', sku: '11700', hex: '#AE96D4' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Latte Brown', sku: '11800', hex: '#D3B7A7' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Dark Brown', sku: '11801', hex: '#7D6556' },
+    { brand: 'Bambu Lab', type: 'PLA Matte', name: 'Caramel', sku: '11803', hex: '#AE835B' },
+    // Bambu Lab PETG Basic & HF
+    { brand: 'Bambu Lab', type: 'PETG', name: 'White', sku: '30100', hex: '#F8FAFC' },
+    { brand: 'Bambu Lab', type: 'PETG', name: 'Black', sku: '30101', hex: '#141517' },
+    { brand: 'Bambu Lab', type: 'PETG', name: 'Gray', sku: '30103', hex: '#8E9089' },
+    { brand: 'Bambu Lab', type: 'PETG', name: 'Red', sku: '30200', hex: '#C12E1F' },
+    { brand: 'Bambu Lab', type: 'PETG', name: 'Orange', sku: '30300', hex: '#FF6A13' },
+    { brand: 'Bambu Lab', type: 'PETG', name: 'Yellow', sku: '30400', hex: '#F4EE2A' },
+    { brand: 'Bambu Lab', type: 'PETG', name: 'Green', sku: '30500', hex: '#00AE42' },
+    { brand: 'Bambu Lab', type: 'PETG', name: 'Blue', sku: '30600', hex: '#0056B8' },
+    { brand: 'Bambu Lab', type: 'PETG', name: 'Translucent Clear', sku: '32101', hex: '#CBD5E1' },
+    { brand: 'Bambu Lab', type: 'PETG HF', name: 'HF White', sku: '33100', hex: '#F1F5F9' },
+    { brand: 'Bambu Lab', type: 'PETG HF', name: 'HF Black', sku: '33101', hex: '#18181B' },
+    { brand: 'Bambu Lab', type: 'PETG HF', name: 'HF Gray', sku: '33102', hex: '#71717A' },
+    { brand: 'Bambu Lab', type: 'PETG HF', name: 'HF Red', sku: '33200', hex: '#DC2626' },
+    { brand: 'Bambu Lab', type: 'PETG HF', name: 'HF Orange', sku: '33300', hex: '#EA580C' },
+    { brand: 'Bambu Lab', type: 'PETG HF', name: 'HF Yellow', sku: '33400', hex: '#EAB308' },
+    { brand: 'Bambu Lab', type: 'PETG HF', name: 'HF Green', sku: '33500', hex: '#16A34A' },
+    { brand: 'Bambu Lab', type: 'PETG HF', name: 'HF Blue', sku: '33600', hex: '#2563EB' },
+    { brand: 'Bambu Lab', type: 'PETG HF', name: 'HF Lake Blue', sku: '33601', hex: '#0284C7' },
+    // Sunlu PLA+, PLA Matte, PLA Silk & PETG
+    { brand: 'Sunlu', type: 'PLA+', name: 'PLA+ Black', sku: '', hex: '#18181B' },
+    { brand: 'Sunlu', type: 'PLA+', name: 'PLA+ White', sku: '', hex: '#F8FAFC' },
+    { brand: 'Sunlu', type: 'PLA+', name: 'PLA+ Grey', sku: '', hex: '#71717A' },
+    { brand: 'Sunlu', type: 'PLA+', name: 'PLA+ Silver', sku: '', hex: '#CBD5E1' },
+    { brand: 'Sunlu', type: 'PLA+', name: 'PLA+ Red', sku: '', hex: '#DC2626' },
+    { brand: 'Sunlu', type: 'PLA+', name: 'PLA+ Orange', sku: '', hex: '#F97316' },
+    { brand: 'Sunlu', type: 'PLA+', name: 'PLA+ Yellow', sku: '', hex: '#FACC15' },
+    { brand: 'Sunlu', type: 'PLA+', name: 'PLA+ Grass Green', sku: '', hex: '#22C55E' },
+    { brand: 'Sunlu', type: 'PLA+', name: 'PLA+ Blue', sku: '', hex: '#2563EB' },
+    { brand: 'Sunlu', type: 'PLA+', name: 'PLA+ Sky Blue', sku: '', hex: '#38BDF8' },
+    { brand: 'Sunlu', type: 'PLA+', name: 'PLA+ Cyan', sku: '', hex: '#06B6D4' },
+    { brand: 'Sunlu', type: 'PLA+', name: 'PLA+ Purple', sku: '', hex: '#7C3AED' },
+    { brand: 'Sunlu', type: 'PLA+', name: 'PLA+ Pink', sku: '', hex: '#EC4899' },
+    { brand: 'Sunlu', type: 'PLA+', name: 'PLA+ Beige', sku: '', hex: '#E7D5B8' },
+    { brand: 'Sunlu', type: 'PLA Matte', name: 'Matte Black', sku: '', hex: '#27272A' },
+    { brand: 'Sunlu', type: 'PLA Matte', name: 'Matte White', sku: '', hex: '#E5E7EB' },
+    { brand: 'Sunlu', type: 'PLA Matte', name: 'Matte Olive Green', sku: '', hex: '#65A30D' },
+    { brand: 'Sunlu', type: 'PLA Matte', name: 'Matte Terracotta', sku: '', hex: '#C2410C' },
+    { brand: 'Sunlu', type: 'PLA Matte', name: 'Matte Mint Green', sku: '', hex: '#6EE7B7' },
+    { brand: 'Sunlu', type: 'PLA Matte', name: 'Matte Lavender', sku: '', hex: '#C4B5FD' },
+    { brand: 'Sunlu', type: 'PLA Silk', name: 'Silk Gold', sku: '', hex: '#D97706' },
+    { brand: 'Sunlu', type: 'PLA Silk', name: 'Silk Silver', sku: '', hex: '#94A3B8' },
+    { brand: 'Sunlu', type: 'PLA Silk', name: 'Silk Copper', sku: '', hex: '#B45309' },
+    { brand: 'Sunlu', type: 'PETG', name: 'PETG Black', sku: '', hex: '#18181B' },
+    { brand: 'Sunlu', type: 'PETG', name: 'PETG White', sku: '', hex: '#F8FAFC' },
+    { brand: 'Sunlu', type: 'PETG', name: 'PETG Grey', sku: '', hex: '#64748B' },
+    { brand: 'Sunlu', type: 'PETG', name: 'PETG Red', sku: '', hex: '#EF4444' },
+    { brand: 'Sunlu', type: 'PETG', name: 'PETG Orange', sku: '', hex: '#F97316' },
+    { brand: 'Sunlu', type: 'PETG', name: 'PETG Blue', sku: '', hex: '#3B82F6' },
+    { brand: 'Sunlu', type: 'PETG', name: 'PETG Green', sku: '', hex: '#10B981' },
+    { brand: 'Sunlu', type: 'PETG', name: 'PETG Clear', sku: '', hex: '#CBD5E1' }
+  ];
+
+  let spools = [];
+  let customArchive = [];
+  let selectedIds = [];
+  let filterType = 'ALL';
+  let filterBrand = 'ALL';
+  let searchQuery = '';
+  let archBrand = 'ALL';
+  let archType = 'ALL';
+  let archQuery = '';
+
+  const $ = (id) => document.getElementById(id);
+
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    clearTimeout(t._tid);
+    t._tid = setTimeout(() => t.classList.add('hidden'), 2200);
+  }
+
+  function normHex(h) {
+    let s = String(h || '').trim().toUpperCase();
+    if (!s.startsWith('#')) s = '#' + s;
+    if (/^#[0-9A-F]{3}$/.test(s)) {
+      s = '#' + s[1]+s[1] + s[2]+s[2] + s[3]+s[3];
+    }
+    return /^#[0-9A-F]{6}$/.test(s) ? s : '#94A3B8';
+  }
+
+  function loadData() {
+    const raw = safeStore.get(STORAGE_KEY);
+    if (raw === null) {
+      spools = DEFAULT_RACK.map(x => ({ ...x }));
+      saveData();
+    } else {
+      try {
+        const arr = JSON.parse(raw);
+        spools = Array.isArray(arr) ? arr.map((x, i) => ({
+          id: x.id || ('sp_' + i + '_' + Date.now()),
+          brand: String(x.brand || 'Generic'),
+          type: String(x.type || 'PLA'),
+          name: String(x.name || 'Unnamed'),
+          sku: String(x.sku || ''),
+          hex: normHex(x.hex),
+          qty: Number.isFinite(Number(x.qty)) ? Number(x.qty) : 1,
+          note: String(x.note || '')
+        })) : [];
+      } catch (e) {
+        spools = DEFAULT_RACK.map(x => ({ ...x }));
+      }
+    }
+
+    try {
+      const custRaw = safeStore.get(CUSTOM_ARCHIVE_KEY);
+      const parsedCust = custRaw ? JSON.parse(custRaw) : [];
+      customArchive = Array.isArray(parsedCust) ? parsedCust.map((x, i) => ({
+        cid: x.cid || ('cust_' + i + '_' + Date.now()),
+        brand: String(x.brand || 'Generic'),
+        type: String(x.type || 'PLA'),
+        name: String(x.name || 'Custom Color'),
+        sku: String(x.sku || ''),
+        hex: normHex(x.hex),
+        note: String(x.note || ''),
+        isCustom: true
+      })) : [];
+    } catch (e) {
+      customArchive = [];
+    }
+
+    try {
+      const selRaw = safeStore.get(SEL_KEY);
+      const parsedSel = selRaw ? JSON.parse(selRaw) : [];
+      selectedIds = Array.isArray(parsedSel)
+        ? parsedSel.filter(id => spools.some(s => s.id === id)).slice(0, 5)
+        : [];
+    } catch (e) {
+      selectedIds = [];
+    }
+  }
+
+  function saveData() {
+    safeStore.set(STORAGE_KEY, JSON.stringify(spools));
+  }
+
+  function saveCustomArchive() {
+    safeStore.set(CUSTOM_ARCHIVE_KEY, JSON.stringify(customArchive));
+  }
+
+  function upsertCustomArchive(entry) {
+    const normB = String(entry.brand || 'Generic').trim();
+    const normN = String(entry.name || 'Custom Color').trim();
+    const normT = String(entry.type || 'PLA').trim();
+    const normH = normHex(entry.hex);
+    const normS = String(entry.sku || '').trim();
+    const normNote = String(entry.note || '').trim();
+
+    const idx = customArchive.findIndex(c =>
+      c.brand.toLowerCase() === normB.toLowerCase() &&
+      c.name.toLowerCase() === normN.toLowerCase() &&
+      c.type.toLowerCase() === normT.toLowerCase() &&
+      c.hex === normH
+    );
+
+    const record = {
+      cid: idx !== -1 ? customArchive[idx].cid : ('cust_' + Date.now() + '_' + Math.floor(Math.random() * 1000)),
+      brand: normB,
+      type: normT,
+      name: normN,
+      sku: normS,
+      hex: normH,
+      note: normNote,
+      isCustom: true
+    };
+
+    if (idx !== -1) {
+      customArchive[idx] = record;
+    } else {
+      customArchive.unshift(record);
+    }
+    saveCustomArchive();
+  }
+
+  function saveSel() {
+    safeStore.set(SEL_KEY, JSON.stringify(selectedIds));
+  }
+
+  function renderBrands() {
+    const brands = Array.from(new Set(spools.map(s => s.brand))).sort();
+    if (filterBrand !== 'ALL' && !brands.includes(filterBrand)) filterBrand = 'ALL';
+    const sel = $('brandFilter');
+    sel.innerHTML = '<option value="ALL">All Brands (' + brands.length + ')</option>';
+    brands.forEach(b => {
+      const opt = document.createElement('option');
+      opt.value = b;
+      opt.textContent = b;
+      if (b === filterBrand) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  }
+
+  function renderTypePills() {
+    const types = ['ALL', ...Array.from(new Set(spools.map(s => s.type)))];
+    if (filterType !== 'ALL' && !types.includes(filterType)) filterType = 'ALL';
+    const row = $('typePills');
+    row.innerHTML = '';
+    types.forEach(t => {
+      const btn = document.createElement('button');
+      btn.className = 'pill' + (t === filterType ? ' active' : '');
+      btn.textContent = t === 'ALL' ? 'All (' + spools.length + ')' : t;
+      btn.onclick = () => { filterType = t; renderTypePills(); renderRack(); };
+      row.appendChild(btn);
+    });
+  }
+
+  function updateHeader() {
+    const totalRolls = spools.reduce((acc, s) => acc + (s.qty || 0), 0);
+    $('rackCountText').textContent = spools.length + ' colors · ' + totalRolls + ' rolls in rack';
+    const badge = $('selectedBadge');
+    badge.textContent = selectedIds.length + '/5 selected';
+    badge.classList.toggle('active', selectedIds.length > 0);
+  }
+
+  function renderRack() {
+    updateHeader();
+    const grid = $('spoolGrid');
+    const q = searchQuery.toLowerCase().trim();
+    const list = spools.filter(s => {
+      if (filterBrand !== 'ALL' && s.brand !== filterBrand) return false;
+      if (filterType !== 'ALL' && s.type !== filterType) return false;
+      if (!q) return true;
+      return (
+        s.name.toLowerCase().includes(q) ||
+        s.brand.toLowerCase().includes(q) ||
+        s.type.toLowerCase().includes(q) ||
+        s.hex.toLowerCase().includes(q) ||
+        (s.sku && s.sku.toLowerCase().includes(q)) ||
+        (s.note && s.note.toLowerCase().includes(q))
+      );
+    });
+
+    if (!list.length) {
+      grid.innerHTML = '<div class="empty-state">No matching spools found. Tap <strong>+</strong> below to add one.</div>';
+      return;
+    }
+
+    grid.innerHTML = '';
+    list.forEach(s => {
+      const isSel = selectedIds.includes(s.id);
+      const card = document.createElement('div');
+      card.className = 'spool-card' + (isSel ? ' selected' : '');
+
+      const sw = document.createElement('div');
+      sw.className = 'swatch';
+      sw.style.background = s.hex;
+      sw.title = 'Tap to copy ' + s.hex;
+      sw.onclick = () => copyText(s.hex);
+
+      const info = document.createElement('div');
+      info.className = 'spool-info';
+      info.innerHTML =
+        '<div class="spool-top">' +
+          '<span class="spool-name">' + esc(s.name) + '</span>' +
+          '<span class="badge">' + esc(s.type) + '</span>' +
+        '</div>' +
+        '<div class="spool-sub">' +
+          '<span>' + esc(s.brand) + '</span>' +
+          (s.sku ? '<span>#' + esc(s.sku) + '</span>' : '') +
+          '<span>' + esc(s.hex) + '</span>' +
+        '</div>' +
+        (s.note ? '<div class="spool-note">' + esc(s.note) + '</div>' : '');
+
+      const acts = document.createElement('div');
+      acts.className = 'spool-actions';
+
+      const qtyRow = document.createElement('div');
+      qtyRow.className = 'qty-row';
+      const minus = document.createElement('button');
+      minus.className = 'qty-btn';
+      minus.textContent = '-';
+      minus.onclick = () => adjustQty(s.id, -0.5);
+
+      const qVal = document.createElement('span');
+      qVal.className = 'qty-val';
+      qVal.textContent = s.qty;
+
+      const plus = document.createElement('button');
+      plus.className = 'qty-btn';
+      plus.textContent = '+';
+      plus.onclick = () => adjustQty(s.id, 0.5);
+      qtyRow.append(minus, qVal, plus);
+
+      const btnRow = document.createElement('div');
+      btnRow.className = 'card-btns';
+
+      const pickBtn = document.createElement('button');
+      pickBtn.className = 'mini-btn pick' + (isSel ? ' on' : '');
+      pickBtn.textContent = isSel ? 'In Studio' : '+ Studio';
+      pickBtn.onclick = () => toggleSelect(s.id);
+
+      const editBtn = document.createElement('button');
+      editBtn.className = 'mini-btn';
+      editBtn.textContent = 'Edit';
+      editBtn.onclick = () => openEditModal(s);
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'mini-btn del';
+      delBtn.textContent = '×';
+      delBtn.onclick = () => deleteSpool(s.id);
+
+      btnRow.append(pickBtn, editBtn, delBtn);
+      acts.append(qtyRow, btnRow);
+      card.append(sw, info, acts);
+      grid.appendChild(card);
+    });
+  }
+
+  function adjustQty(id, delta) {
+    const item = spools.find(s => s.id === id);
+    if (!item) return;
+    item.qty = Math.max(0, Math.round((item.qty + delta) * 10) / 10);
+    saveData();
+    renderRack();
+  }
+
+  function deleteSpool(id) {
+    spools = spools.filter(s => s.id !== id);
+    selectedIds = selectedIds.filter(sid => sid !== id);
+    saveData();
+    saveSel();
+    renderBrands();
+    renderTypePills();
+    renderRack();
+    toast('Spool removed');
+  }
+
+  function toggleSelect(id) {
+    if (selectedIds.includes(id)) {
+      selectedIds = selectedIds.filter(x => x !== id);
+    } else {
+      if (selectedIds.length >= 5) {
+        toast('Maximum 5 spools in Color Studio');
+        return;
+      }
+      selectedIds.push(id);
+    }
+    saveSel();
+    renderRack();
+    if (!$('viewStudio').classList.contains('hidden')) renderStudio();
+  }
+
+  // Color Studio Rendering
+  function renderStudio() {
+    const selSpools = selectedIds.map(id => spools.find(s => s.id === id)).filter(Boolean);
+    $('studioCount').textContent = selSpools.length;
+
+    if (!selSpools.length) {
+      $('studioEmpty').classList.remove('hidden');
+      $('studioContent').classList.add('hidden');
+    } else {
+      $('studioEmpty').classList.add('hidden');
+      $('studioContent').classList.remove('hidden');
+
+      // Palette Strip
+      const strip = $('paletteStrip');
+      strip.innerHTML = '';
+      selSpools.forEach(s => {
+        const col = document.createElement('div');
+        col.className = 'palette-col';
+        col.style.background = s.hex;
+        col.innerHTML = '<span>' + esc(s.name) + '</span><span>' + esc(s.hex) + '</span>';
+        strip.appendChild(col);
+      });
+
+      // Concentric Rings SVG
+      const rWrap = $('ringPreview');
+      let svgRings = '<svg width="64" height="64" viewBox="0 0 64 64">';
+      selSpools.forEach((s, idx) => {
+        const r = 30 - idx * (24 / selSpools.length);
+        svgRings += '<circle cx="32" cy="32" r="' + r.toFixed(1) + '" fill="' + s.hex + '"/>';
+      });
+      svgRings += '<circle cx="32" cy="32" r="5" fill="#0f172a"/></svg>';
+      rWrap.innerHTML = svgRings;
+
+      // Stacked Layer Stripes
+      const lWrap = $('layerPreview');
+      let layersHtml = '<div style="width:76px;height:60px;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;border:1px solid #334155;">';
+      selSpools.forEach(s => {
+        layersHtml += '<div style="flex:1;background:' + s.hex + ';"></div>';
+      });
+      layersHtml += '</div>';
+      lWrap.innerHTML = layersHtml;
+
+      // Checkerboard Grid
+      const gWrap = $('gridPreview');
+      let gridHtml = '<div style="width:64px;height:64px;border-radius:8px;overflow:hidden;display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #334155;">';
+      for (let i = 0; i < 9; i++) {
+        const c = selSpools[i % selSpools.length].hex;
+        gridHtml += '<div style="background:' + c + ';"></div>';
+      }
+      gridHtml += '</div>';
+      gWrap.innerHTML = gridHtml;
+
+      // Selected List
+      const list = $('selectedList');
+      list.innerHTML = '';
+      selSpools.forEach((s, idx) => {
+        const row = document.createElement('div');
+        row.className = 'sel-item';
+        row.innerHTML =
+          '<div class="sel-left">' +
+            '<span class="dot" style="background:' + s.hex + '"></span>' +
+            '<div><strong>' + (idx + 1) + '. ' + esc(s.name) + '</strong> <span style="color:var(--muted);font-size:11px;">(' + esc(s.brand) + ' · ' + esc(s.type) + ')</span></div>' +
+          '</div>';
+        const rem = document.createElement('button');
+        rem.className = 'mini-btn del';
+        rem.textContent = 'Remove';
+        rem.onclick = () => toggleSelect(s.id);
+        row.appendChild(rem);
+        list.appendChild(row);
+      });
+    }
+
+    // Pairing Suggestions from rack
+    const hList = $('harmonyList');
+    hList.innerHTML = '';
+    const candidates = spools.filter(s => !selectedIds.includes(s.id)).slice(0, 4);
+    if (!candidates.length) {
+      hList.innerHTML = '<p style="font-size:12px;color:var(--muted);">All available spools are selected or rack is empty.</p>';
+    } else {
+      candidates.forEach(s => {
+        const row = document.createElement('div');
+        row.className = 'sel-item';
+        row.innerHTML =
+          '<div class="sel-left">' +
+            '<span class="dot" style="background:' + s.hex + '"></span>' +
+            '<div><strong>' + esc(s.name) + '</strong> <span style="color:var(--muted);font-size:11px;">' + esc(s.brand) + ' · ' + esc(s.type) + '</span></div>' +
+          '</div>';
+        const addBtn = document.createElement('button');
+        addBtn.className = 'mini-btn pick';
+        addBtn.textContent = '+ Add';
+        addBtn.onclick = () => toggleSelect(s.id);
+        row.appendChild(addBtn);
+        hList.appendChild(row);
+      });
+    }
+  }
+
+  // Catalog Archive inside Add Modal
+  function renderArchive() {
+    const customBtn = $('archCustomTab');
+    if (customBtn) {
+      customBtn.textContent = 'Custom / Saved (' + customArchive.length + ')';
+    }
+
+    const list = $('archiveList');
+    const q = archQuery.toLowerCase().trim();
+
+    const customItems = customArchive.map(c => ({ ...c, isCustom: true }));
+    const presetItems = ARCHIVE.map(a => ({ ...a, isCustom: false }));
+    const combined = archBrand === 'CUSTOM'
+      ? customItems
+      : archBrand === 'ALL'
+        ? [...customItems, ...presetItems]
+        : presetItems;
+
+    const filtered = combined.filter(item => {
+      if (archBrand !== 'ALL' && archBrand !== 'CUSTOM' && item.brand !== archBrand) return false;
+      if (archType !== 'ALL') {
+        const upType = item.type.toUpperCase();
+        if (archType === 'PLA' && !upType.startsWith('PLA')) return false;
+        if (archType === 'PETG' && !upType.startsWith('PETG')) return false;
+        if (archType === 'OTHER' && (upType.startsWith('PLA') || upType.startsWith('PETG'))) return false;
+      }
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.brand.toLowerCase().includes(q) ||
+        item.type.toLowerCase().includes(q) ||
+        item.hex.toLowerCase().includes(q) ||
+        (item.sku && item.sku.toLowerCase().includes(q)) ||
+        (item.note && item.note.toLowerCase().includes(q))
+      );
+    });
+
+    if (!filtered.length) {
+      list.innerHTML = archBrand === 'CUSTOM'
+        ? '<div class="empty-state">No saved custom spools yet. Add a filament in <strong>Manual Entry</strong> and it will appear here automatically.</div>'
+        : '<div class="empty-state">No catalog items match. Switch to <strong>Manual Entry</strong> to add custom filaments.</div>';
+      return;
+    }
+
+    list.innerHTML = '';
+    filtered.forEach(item => {
+      const inRack = spools.some(s =>
+        s.brand.toLowerCase() === item.brand.toLowerCase() &&
+        s.name.toLowerCase() === item.name.toLowerCase() &&
+        s.type.toLowerCase() === item.type.toLowerCase()
+      );
+
+      const row = document.createElement('div');
+      row.className = 'arch-item';
+      row.innerHTML =
+        '<div class="arch-left">' +
+          '<div class="arch-swatch" style="background:' + item.hex + '"></div>' +
+          '<div class="arch-meta">' +
+            '<div class="arch-title">' + esc(item.name) +
+              (item.isCustom ? ' <span class="badge" style="color:var(--accent);">Custom</span>' : '') +
+              (inRack ? '<span class="in-rack-tag">&#10003; In Rack</span>' : '') +
+            '</div>' +
+            '<div class="arch-sub">' + esc(item.brand) + ' &middot; ' + esc(item.type) + (item.sku ? ' &middot; #' + esc(item.sku) : '') + ' &middot; ' + item.hex + '</div>' +
+          '</div>' +
+        '</div>';
+
+      const btns = document.createElement('div');
+      btns.className = 'arch-btns';
+
+      const editBtn = document.createElement('button');
+      editBtn.className = 'mini-btn';
+      editBtn.textContent = 'Edit';
+      editBtn.onclick = () => {
+        switchAddTab('manual');
+        $('editId').value = '';
+        $('fBrand').value = item.brand;
+        $('fType').value = item.type;
+        $('fName').value = item.name;
+        $('fSku').value = item.sku || '';
+        $('fHex').value = item.hex;
+        $('fColorPick').value = item.hex;
+        $('fQty').value = '1';
+        $('fNote').value = item.note || '';
+      };
+
+      const addBtn = document.createElement('button');
+      addBtn.className = 'mini-btn pick on';
+      addBtn.textContent = '+ Add';
+      addBtn.onclick = () => {
+        spools.unshift({
+          id: 'sp_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+          brand: item.brand,
+          type: item.type,
+          name: item.name,
+          sku: item.sku || '',
+          hex: item.hex,
+          qty: 1,
+          note: item.note || ''
+        });
+        saveData();
+        renderBrands();
+        renderTypePills();
+        renderRack();
+        renderArchive();
+        toast('Added ' + item.brand + ' ' + item.name);
+      };
+
+      btns.append(editBtn, addBtn);
+
+      if (item.isCustom) {
+        const delArchBtn = document.createElement('button');
+        delArchBtn.className = 'mini-btn del';
+        delArchBtn.title = 'Delete from Custom / Saved archive';
+        delArchBtn.textContent = '×';
+        delArchBtn.onclick = () => {
+          customArchive = customArchive.filter(c => c.cid !== item.cid);
+          saveCustomArchive();
+          renderArchive();
+          toast('Removed from Custom / Saved');
+        };
+        btns.appendChild(delArchBtn);
+      }
+
+      row.appendChild(btns);
+      list.appendChild(row);
+    });
+  }
+
+  function switchAddTab(tab) {
+    document.querySelectorAll('#addTabSwitch .tab-opt').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === tab);
+    });
+    $('tabArchive').classList.toggle('hidden', tab !== 'archive');
+    $('manualForm').classList.toggle('hidden', tab !== 'manual');
+  }
+
+  function openAddModal() {
+    $('addModalTitle').textContent = 'Add Filament Spool';
+    $('addTabSwitch').classList.remove('hidden');
+    $('editId').value = '';
+    $('manualForm').reset();
+    $('fHex').value = '#F97316';
+    $('fColorPick').value = '#F97316';
+    $('fQty').value = '1';
+    switchAddTab('archive');
+    renderArchive();
+    $('addModal').classList.remove('hidden');
+  }
+
+  function openEditModal(spool) {
+    $('addModalTitle').textContent = 'Edit Filament Spool';
+    $('addTabSwitch').classList.add('hidden');
+    switchAddTab('manual');
+    $('editId').value = spool.id;
+    $('fBrand').value = spool.brand;
+    $('fType').value = spool.type;
+    $('fName').value = spool.name;
+    $('fSku').value = spool.sku || '';
+    $('fHex').value = spool.hex;
+    $('fColorPick').value = spool.hex;
+    $('fQty').value = spool.qty;
+    $('fNote').value = spool.note || '';
+    $('addModal').classList.remove('hidden');
+  }
+
+  function copyText(txt) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => toast('Copied ' + txt)).catch(() => fallbackCopy(txt));
+    } else {
+      fallbackCopy(txt);
+    }
+  }
+
+  function fallbackCopy(txt) {
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); toast('Copied ' + txt); }
+    catch (e) { toast('Copy failed'); }
+    document.body.removeChild(ta);
+  }
+
+  function esc(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+
+  function switchMainView(view) {
+    const isSpools = view === 'spools';
+    $('viewSpools').classList.toggle('hidden', !isSpools);
+    $('viewStudio').classList.toggle('hidden', isSpools);
+    $('navSpools').classList.toggle('active', isSpools);
+    $('navStudio').classList.toggle('active', !isSpools);
+    if (!isSpools) renderStudio();
+  }
+
+  function bindEvents() {
+    $('navSpools').onclick = () => switchMainView('spools');
+    $('navStudio').onclick = () => switchMainView('studio');
+    $('selectedBadge').onclick = () => switchMainView('studio');
+
+    $('searchInput').oninput = (e) => {
+      searchQuery = e.target.value;
+      $('clearSearchBtn').classList.toggle('hidden', !searchQuery);
+      renderRack();
+    };
+    $('clearSearchBtn').onclick = () => {
+      searchQuery = '';
+      $('searchInput').value = '';
+      $('clearSearchBtn').classList.add('hidden');
+      renderRack();
+    };
+    $('brandFilter').onchange = (e) => {
+      filterBrand = e.target.value;
+      renderRack();
+    };
+
+    $('clearSelBtn').onclick = () => {
+      selectedIds = [];
+      saveSel();
+      renderRack();
+      renderStudio();
+    };
+
+    // Add / Edit Modal Events
+    $('fabAddBtn').onclick = openAddModal;
+    $('closeAddModal').onclick = () => $('addModal').classList.add('hidden');
+    $('cancelManualBtn').onclick = () => $('addModal').classList.add('hidden');
+
+    document.querySelectorAll('#addTabSwitch .tab-opt').forEach(btn => {
+      btn.onclick = () => switchAddTab(btn.dataset.tab);
+    });
+
+    $('archSearch').oninput = (e) => {
+      archQuery = e.target.value;
+      renderArchive();
+    };
+
+    document.querySelectorAll('[data-abrand]').forEach(btn => {
+      btn.onclick = () => {
+        archBrand = btn.dataset.abrand;
+        document.querySelectorAll('[data-abrand]').forEach(b => b.classList.toggle('active', b === btn));
+        renderArchive();
+      };
+    });
+
+    document.querySelectorAll('[data-atype]').forEach(btn => {
+      btn.onclick = () => {
+        archType = btn.dataset.atype;
+        document.querySelectorAll('[data-atype]').forEach(b => b.classList.toggle('active', b === btn));
+        renderArchive();
+      };
+    });
+
+    $('fColorPick').oninput = (e) => {
+      $('fHex').value = e.target.value.toUpperCase();
+    };
+    $('fHex').oninput = (e) => {
+      const h = normHex(e.target.value);
+      if (/^#[0-9A-F]{6}$/i.test(e.target.value.trim())) {
+        $('fColorPick').value = h;
+      }
+    };
+
+    $('manualForm').onsubmit = (e) => {
+      e.preventDefault();
+      const id = $('editId').value;
+      const entry = {
+        id: id || ('sp_' + Date.now()),
+        brand: $('fBrand').value.trim() || 'Generic',
+        type: $('fType').value,
+        name: $('fName').value.trim() || 'Custom Color',
+        sku: $('fSku').value.trim(),
+        hex: normHex($('fHex').value),
+        qty: Math.max(0, parseFloat($('fQty').value) || 0),
+        note: $('fNote').value.trim()
+      };
+
+      if (id) {
+        const idx = spools.findIndex(s => s.id === id);
+        if (idx !== -1) spools[idx] = entry;
+        toast('Spool updated & saved to Custom Archive');
+      } else {
+        spools.unshift(entry);
+        toast('Spool added & saved to Custom Archive');
+      }
+      upsertCustomArchive(entry);
+      saveData();
+      renderBrands();
+      renderTypePills();
+      renderRack();
+      $('addModal').classList.add('hidden');
+    };
+
+    // Settings Modal Events
+    $('openSettingsBtn').onclick = () => $('settingsModal').classList.remove('hidden');
+    $('closeSettingsModal').onclick = () => $('settingsModal').classList.add('hidden');
+
+    $('exportJsonBtn').onclick = () => {
+      const payload = {
+        version: 2,
+        rack: spools,
+        customArchive: customArchive
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'filament-studio-backup.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      toast('JSON backup downloaded');
+    };
+
+    $('copyJsonBtn').onclick = () => {
+      const payload = {
+        version: 2,
+        rack: spools,
+        customArchive: customArchive
+      };
+      copyText(JSON.stringify(payload, null, 2));
+    };
+
+    $('importPasteBtn').onclick = () => {
+      try {
+        const parsed = JSON.parse($('importJsonArea').value);
+        const rackArr = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.rack) ? parsed.rack : null);
+        if (!rackArr) throw new Error('Expected JSON array or backup object');
+        spools = rackArr.map((x, i) => ({
+          id: x.id || ('sp_' + i + '_' + Date.now()),
+          brand: String(x.brand || 'Generic'),
+          type: String(x.type || 'PLA'),
+          name: String(x.name || 'Imported'),
+          sku: String(x.sku || ''),
+          hex: normHex(x.hex),
+          qty: Number.isFinite(Number(x.qty)) ? Number(x.qty) : 1,
+          note: String(x.note || '')
+        }));
+        if (parsed && Array.isArray(parsed.customArchive)) {
+          customArchive = parsed.customArchive.map((x, i) => ({
+            cid: x.cid || ('cust_' + i + '_' + Date.now()),
+            brand: String(x.brand || 'Generic'),
+            type: String(x.type || 'PLA'),
+            name: String(x.name || 'Custom Color'),
+            sku: String(x.sku || ''),
+            hex: normHex(x.hex),
+            note: String(x.note || ''),
+            isCustom: true
+          }));
+          saveCustomArchive();
+        }
+        selectedIds = [];
+        saveData();
+        saveSel();
+        renderBrands();
+        renderTypePills();
+        renderRack();
+        $('settingsModal').classList.add('hidden');
+        toast('Imported ' + spools.length + ' spools');
+      } catch (err) {
+        toast('Invalid JSON format');
+      }
+    };
+
+    $('importFileInput').onchange = (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        $('importJsonArea').value = reader.result;
+        $('importPasteBtn').click();
+      };
+      reader.readAsText(file);
+    };
+
+    $('clearAllBtn').onclick = () => {
+      spools = [];
+      selectedIds = [];
+      saveData();
+      saveSel();
+      renderBrands();
+      renderTypePills();
+      renderRack();
+      $('settingsModal').classList.add('hidden');
+      toast('Active rack cleared (Custom Archive kept)');
+    };
+
+    $('clearCustomBtn').onclick = () => {
+      customArchive = [];
+      saveCustomArchive();
+      renderArchive();
+      $('settingsModal').classList.add('hidden');
+      toast('Custom / Saved archive cleared');
+    };
+  }
+
+  function boot() {
+    loadData();
+    bindEvents();
+    renderBrands();
+    renderTypePills();
+    renderRack();
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
+</script>
+</body>
+</html>
