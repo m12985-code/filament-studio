@@ -1,4 +1,4 @@
-const CACHE_NAME = 'filament-studio-v6';
+const CACHE_NAME = 'filament-studio-v7';
 const ASSETS = [
   './',
   './index.html',
