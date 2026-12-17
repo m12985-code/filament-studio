@@ -778,14 +778,15 @@
             (b === 'ALL' ? 'All Brands (' + spools.length + ')' : esc(b)) + '</option>';
         }).join('');
 
-        var types = ['ALL'];
+        var types = ['ALL', 'ALL_PLA', 'ALL_PETG'];
         spools.forEach(function(s) {
           if (types.indexOf(s.type) === -1) types.push(s.type);
         });
         var pillsEl = document.getElementById('typePills');
         pillsEl.innerHTML = types.map(function(t) {
+          var label = t === 'ALL' ? 'All Types' : (t === 'ALL_PLA' ? 'All PLA' : (t === 'ALL_PETG' ? 'All PETG' : t));
           return '<button class="pill' + (t === activeType ? ' active' : '') + '" data-type="' + esc(t) + '">' +
-            (t === 'ALL' ? 'All Types' : esc(t)) + '</button>';
+            esc(label) + '</button>';
         }).join('');
       }
 
@@ -797,7 +798,13 @@
         var q = searchQuery.toLowerCase().trim();
         var filtered = spools.filter(function(s) {
           if (activeBrand !== 'ALL' && s.brand !== activeBrand) return false;
-          if (activeType !== 'ALL' && s.type !== activeType) return false;
+          if (activeType === 'ALL_PLA') {
+            if (s.type.toUpperCase().indexOf('PLA') === -1) return false;
+          } else if (activeType === 'ALL_PETG') {
+            if (s.type.toUpperCase().indexOf('PETG') === -1) return false;
+          } else if (activeType !== 'ALL' && s.type !== activeType) {
+            return false;
+          }
           if (q) {
             var hay = (s.color + ' ' + s.brand + ' ' + s.type + ' ' + s.sku + ' ' + s.hex + ' ' + s.notes).toLowerCase();
             if (hay.indexOf(q) === -1) return false;
