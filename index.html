@@ -532,7 +532,10 @@
         <label>Restore / Import JSON (Paste or Upload File)</label>
         <input type="file" id="importFileInput" accept=".json,application/json" style="margin-bottom:8px;font-size:13px;color:var(--muted);" />
         <textarea id="importJsonArea" class="form-textarea" rows="3" placeholder='Paste backup JSON here...'></textarea>
-        <button class="secondary-btn" id="importJsonBtn">Import JSON Backup</button>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button class="primary-btn" id="mergeJsonBtn" style="margin-top:0;">Merge / Append JSON</button>
+          <button class="secondary-btn" id="importJsonBtn" style="margin-top:0;">Replace All (Import)</button>
+        </div>
       </div>
 
       <button class="danger-btn" id="clearRackBtn">Clear Active Rack</button>
@@ -1122,6 +1125,9 @@
         if (delBtn) {
           e.stopPropagation();
           var delId = delBtn.getAttribute('data-del');
+          var targetSpool = spools.find(function(s) { return s.id === delId; });
+          var label = targetSpool ? (targetSpool.brand + ' ' + targetSpool.type + ' - ' + targetSpool.color) : 'this spool';
+          if (!window.confirm('Remove "' + label + '" from My Spools?')) return;
           spools = spools.filter(function(s) { return s.id !== delId; });
           studioIds = studioIds.filter(function(id) { return id !== delId; });
           saveSpools();
@@ -1192,6 +1198,8 @@
       });
 
       document.getElementById('clearStudioBtn').addEventListener('click', function() {
+        if (!studioIds.length) return;
+        if (!window.confirm('Clear all ' + studioIds.length + ' selected color(s) from the Studio preview?')) return;
         studioIds = [];
         isFullScreen = false;
         saveStudio();
@@ -1246,7 +1254,9 @@
         var delCustomBtn = e.target.closest('[data-cat-del]');
         if (delCustomBtn) {
           var cIdx = parseInt(delCustomBtn.getAttribute('data-cat-del'), 10);
-          if (!isNaN(cIdx)) {
+          if (!isNaN(cIdx) && customArchive[cIdx]) {
+            var cItem = customArchive[cIdx];
+            if (!window.confirm('Delete "' + cItem.brand + ' ' + cItem.type + ' - ' + cItem.color + '" from Custom / Saved archive?')) return;
             customArchive.splice(cIdx, 1);
             saveCustomArchive();
             renderCatalog();
@@ -1336,6 +1346,58 @@
         reader.readAsText(file);
       });
 
+      document.getElementById('mergeJsonBtn').addEventListener('click', function() {
+        var raw = document.getElementById('importJsonArea').value.trim();
+        if (!raw) { toast('Paste or choose a JSON file first'); return; }
+        try {
+          var parsed = JSON.parse(raw);
+          var incomingSpools = Array.isArray(parsed) ? parsed : parsed.spools;
+          var incomingArchive = (parsed && Array.isArray(parsed.customArchive)) ? parsed.customArchive : [];
+          if (!Array.isArray(incomingSpools) && !incomingArchive.length) throw new Error('Invalid format');
+
+          var addedSpools = 0;
+          var skippedSpools = 0;
+          if (Array.isArray(incomingSpools)) {
+            incomingSpools.forEach(function(item) {
+              var norm = normalizeSpool(item);
+              var exists = spools.some(function(s) {
+                return s.brand.toLowerCase() === norm.brand.toLowerCase() &&
+                       s.type.toLowerCase() === norm.type.toLowerCase() &&
+                       s.color.toLowerCase() === norm.color.toLowerCase();
+              });
+              if (exists) {
+                skippedSpools += 1;
+              } else {
+                spools.unshift(norm);
+                addedSpools += 1;
+              }
+            });
+            saveSpools();
+          }
+
+          var addedArchive = 0;
+          incomingArchive.forEach(function(item) {
+            var norm = normalizeSpool(item);
+            var exists = customArchive.some(function(c) {
+              return c.brand.toLowerCase() === norm.brand.toLowerCase() &&
+                     c.type.toLowerCase() === norm.type.toLowerCase() &&
+                     c.color.toLowerCase() === norm.color.toLowerCase();
+            });
+            if (!exists) {
+              customArchive.unshift(norm);
+              addedArchive += 1;
+            }
+          });
+          saveCustomArchive();
+
+          refreshAll();
+          document.getElementById('settingsModal').classList.remove('open');
+          toast('Merged: +' + addedSpools + ' spools' + (skippedSpools ? ' (' + skippedSpools + ' dupes skipped)' : '') + (addedArchive ? ', +' + addedArchive + ' archive' : ''));
+        } catch (err) {
+          toast('Invalid JSON backup file');
+        }
+      });
+
       document.getElementById('importJsonBtn').addEventListener('click', function() {
         var raw = document.getElementById('importJsonArea').value.trim();
         if (!raw) { toast('Paste or choose a JSON file first'); return; }
@@ -1343,6 +1405,7 @@
           var parsed = JSON.parse(raw);
           var list = Array.isArray(parsed) ? parsed : parsed.spools;
           if (!Array.isArray(list)) throw new Error('Invalid format');
+          if (!window.confirm('Replace ALL data? This will overwrite your current ' + spools.length + ' spool(s) and ' + customArchive.length + ' Custom archive item(s) with the imported JSON.')) return;
           spools = list.map(normalizeSpool);
           saveSpools();
           if (parsed && Array.isArray(parsed.customArchive)) {
@@ -1351,13 +1414,14 @@
           }
           refreshAll();
           document.getElementById('settingsModal').classList.remove('open');
-          toast('Imported ' + spools.length + ' spools');
+          toast('Replaced rack with ' + spools.length + ' spools');
         } catch (err) {
           toast('Invalid JSON backup file');
         }
       });
 
       document.getElementById('clearRackBtn').addEventListener('click', function() {
+        if (!window.confirm('Clear your entire active rack (' + spools.length + ' spools)? This cannot be undone unless you have a JSON backup.')) return;
         spools = [];
         studioIds = [];
         isFullScreen = false;
@@ -1368,6 +1432,7 @@
       });
 
       document.getElementById('clearCustomArchiveBtn').addEventListener('click', function() {
+        if (!window.confirm('Clear your entire Custom / Saved archive (' + customArchive.length + ' items)? This cannot be undone unless you have a JSON backup.')) return;
         customArchive = [];
         saveCustomArchive();
         toast('Custom / Saved archive cleared');
